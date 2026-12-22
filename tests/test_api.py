@@ -112,6 +112,9 @@ def test_frontend_includes_editor_and_revert_controls() -> None:
     assert 'id="yaml-original-view"' in response.text
     assert 'id="yaml-diff-view"' in response.text
     assert 'id="validation-bar"' in response.text
+    assert "<aside" not in response.text
+    assert "Templates" not in response.text
+    assert "Evaluations" not in response.text
 
 
 def test_validate_endpoint_valid_invalid_and_secret() -> None:

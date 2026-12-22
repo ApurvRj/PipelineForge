@@ -319,7 +319,6 @@ function renderDiff(originalText, draftText) {
 }
 
 function computeLineDiff(a, b) {
-  // Bound DP matrix size to keep the browser snappy on very large files.
   if (a.length * b.length > 90000) {
     const out = [];
     a.forEach((line) => out.push({ type: "del", line }));
