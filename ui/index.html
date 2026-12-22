@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PipelineForge — Pipeline Generator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="rail">
+        <div class="rail-brand">
+          <div class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 7L12 3L20 7V17L12 21L4 17V7Z"/>
+              <path d="M8 10H14L16 12L14 14H8V10Z"/>
+              <circle cx="12" cy="12" r="1.5"/>
+            </svg>
+          </div>
+          <div>
+            <strong>PipelineForge</strong>
+            <span>SYS // PF-01</span>
+          </div>
+        </div>
+
+        <nav aria-label="Workspace navigation">
+          <div class="nav-label">Modules</div>
+          <a class="nav-item active" href="#generator">
+            <svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/><path d="M7 4.5H11.5V9"/></svg>
+            <span>Generator</span>
+            <i></i>
+          </a>
+          <a class="nav-item muted" href="#templates">
+            <svg viewBox="0 0 16 16"><path d="M2.5 3.5H13.5V12.5H2.5V3.5Z"/><path d="M2.5 6.5H13.5M6.5 6.5V12.5"/></svg>
+            <span>Templates</span>
+            <b>RAG</b>
+          </a>
+          <a class="nav-item muted" href="#evaluations">
+            <svg viewBox="0 0 16 16"><path d="M2.5 13.5V8M6.5 13.5V3.5M10.5 13.5V6.5M14.5 13.5V2.5"/></svg>
+            <span>Evaluations</span>
+          </a>
+        </nav>
+
+        <div class="rail-status">
+          <i></i>
+          <div><strong>API online</strong><span>Local environment</span></div>
+        </div>
+      </aside>
+
+      <main id="generator" class="workspace">
+        <header class="topbar">
+          <div>
+            <span class="kicker">CI/CD WORKSPACE</span>
+            <h1>Pipeline generator</h1>
+          </div>
+          <a href="/docs" target="_blank" rel="noreferrer">API docs <span>↗</span></a>
+        </header>
+
+        <div class="content-grid">
+          <section class="panel configure-panel" aria-labelledby="configure-title">
+            <div class="panel-title">
+              <span>01</span>
+              <div><small>Source</small><h2 id="configure-title">Configure repository</h2></div>
+            </div>
+
+            <form id="run-form">
+              <label for="repo-url">Repository path or URL</label>
+              <div class="text-input">
+                <svg viewBox="0 0 24 24"><path d="M3 6.5h6l2 2h10v10H3z"/></svg>
+                <input id="repo-url" name="repo_url" type="text" placeholder="/absolute/path/to/repository" required />
+              </div>
+
+              <label>Pipeline target</label>
+              <div class="target-grid" role="radiogroup" aria-label="Pipeline target">
+                <label class="target-card selected">
+                  <input type="radio" name="target" value="github_actions" checked />
+                  <span class="target-symbol github">GH</span>
+                  <span><strong>GitHub Actions</strong><small>Recommended</small></span>
+                  <i></i>
+                </label>
+                <label class="target-card">
+                  <input type="radio" name="target" value="harness" />
+                  <span class="target-symbol harness">H</span>
+                  <span><strong>Harness</strong><small>Beta support</small></span>
+                  <i></i>
+                </label>
+              </div>
+
+              <label class="toggle-row" for="include-deploy">
+                <span><strong>Include deploy stage</strong><small>Add environment deployment steps</small></span>
+                <input id="include-deploy" type="checkbox" />
+                <i></i>
+              </label>
+
+              <div id="environment-group" hidden>
+                <label for="environment-name">Deploy environment</label>
+                <div class="text-input">
+                  <input id="environment-name" name="environment" type="text" placeholder="staging" maxlength="63" />
+                </div>
+              </div>
+
+              <button class="generate-button" id="generate-button" type="submit">
+                <span>Generate pipeline</span><b>→</b>
+              </button>
+            </form>
+          </section>
+
+          <section class="panel result-panel" aria-labelledby="result-title">
+            <div class="panel-title result-title">
+              <span>02</span>
+              <div><small>Output</small><h2 id="result-title">Generation result</h2></div>
+              <b id="status-badge" class="status-badge idle">Waiting</b>
+            </div>
+
+            <div id="empty-state" class="empty-state">
+              <div class="empty-glyph">
+                <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg>
+              </div>
+              <h3>No pipeline generated yet</h3>
+              <p>Select a repository and target to begin analysis.</p>
+            </div>
+
+            <div id="result-content" class="result-content" hidden>
+              <div class="metrics">
+                <article><span>Confidence</span><strong id="confidence">—</strong></article>
+                <article><span>Stages</span><strong id="stage-count">—</strong></article>
+                <article><span>Repairs</span><strong id="repairs">—</strong></article>
+              </div>
+
+              <div id="review-box" class="review-box" hidden>
+                <strong>⚠ Human review recommended</strong>
+                <ul id="review-reasons"></ul>
+              </div>
+
+              <div class="detected-grid">
+                <article><span>Language</span><strong id="detected-language">—</strong></article>
+                <article><span>Build tool</span><strong id="detected-build">—</strong></article>
+                <article><span>Tests</span><strong id="detected-tests">—</strong></article>
+                <article><span>Docker</span><strong id="detected-docker">—</strong></article>
+              </div>
+
+              <div class="code-block">
+                <div class="code-header">
+                  <div><i id="branch-dot"></i><span>pipeline.yaml</span><b id="branch-badge" class="branch-badge">original</b></div>
+                  <div class="code-actions">
+                    <div class="view-tabs" role="tablist">
+                      <button type="button" class="view-tab active" data-view="edit" role="tab">Edit</button>
+                      <button type="button" class="view-tab" data-view="original" role="tab">Original</button>
+                      <button type="button" class="view-tab" data-view="diff" role="tab">Diff</button>
+                    </div>
+                    <button id="revert-button" type="button" disabled>Revert</button>
+                    <button id="download-button" type="button">Save</button>
+                    <button id="copy-button" type="button">Copy</button>
+                  </div>
+                </div>
+                <div id="validation-bar" class="validation-bar valid">
+                  <strong id="validation-status">Schema valid</strong>
+                  <span id="validation-detail">Ready to edit.</span>
+                </div>
+                <textarea id="yaml-editor" class="yaml-editor" spellcheck="false" aria-label="Editable pipeline YAML"></textarea>
+                <pre id="yaml-original-view" class="yaml-readonly" hidden><code id="yaml-original-code"></code></pre>
+                <div id="yaml-diff-view" class="yaml-diff" hidden></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status"></div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
