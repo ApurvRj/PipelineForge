@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07090d" />
+    <title>PipelineForge — System Info &amp; Architecture</title>
+    <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+    <link rel="apple-touch-icon" href="/static/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <main class="workspace">
+        <header class="topbar">
+          <div class="topbar-brand">
+            <a class="brand-emblem brand-link" href="/" aria-label="Back to PipelineForge Generator">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 7L12 3L20 7V17L12 21L4 17V7Z"/>
+                <path d="M8 10H14L16 12L14 14H8V10Z"/>
+                <circle cx="12" cy="12" r="1.5"/>
+              </svg>
+            </a>
+            <div>
+              <span class="kicker">PIPELINEFORGE // SYSTEM BLUEPRINT</span>
+              <h1>Architecture &amp; project info</h1>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <div class="api-status">
+              <i></i>
+              <span>API online</span>
+            </div>
+            <a class="nav-pill" href="/">← GENERATOR</a>
+          </div>
+        </header>
+
+        <div class="info-container">
+          <!-- 01: Overview -->
+          <section class="panel info-hero">
+            <div class="info-hero-body">
+              <span class="kicker">01 // OVERVIEW</span>
+              <h2>Deterministic Repo-to-CI/CD Pipeline Generator</h2>
+              <p>
+                Setting up CI/CD for a new service is repetitive and error-prone. Engineers copy stale YAML across repositories, forget test or build steps, hard-code credentials, and only discover syntax errors after pushing.
+              </p>
+              <p>
+                <strong>PipelineForge</strong> inspects a public GitHub repository directly over HTTPS, extracts verified facts from its manifests, generates least-privilege <strong>GitHub Actions</strong> or starter <strong>Harness</strong> YAML, validates syntax and scans for secrets, and flags anything uncertain for human review instead of guessing.
+              </p>
+            </div>
+            <div class="info-stats">
+              <article><span>Targets</span><strong>2</strong><small>GitHub Actions · Harness</small></article>
+              <article><span>Languages</span><strong>3</strong><small>Python · Node · Java</small></article>
+              <article><span>Runtime</span><strong>Serverless</strong><small>No git binary required</small></article>
+              <article><span>Edit Safety</span><strong>Branch Copy</strong><small>Diff + 1-click revert</small></article>
+            </div>
+          </section>
+
+          <!-- 02: End-to-End Architecture Flowchart -->
+          <section class="panel info-section" aria-labelledby="flowchart-title">
+            <div class="panel-title info-panel-title">
+              <span>02</span>
+              <div><small>System topology</small><h2 id="flowchart-title">End-to-end execution flowchart</h2></div>
+              <b class="flow-legend"><i class="lg-cyan"></i>Core path <i class="lg-lime"></i>Verified <i class="lg-amber"></i>Review gate</b>
+            </div>
+
+            <div class="flowchart-wrap">
+              <svg class="flowchart-svg" viewBox="0 0 1120 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PipelineForge end-to-end architecture flowchart">
+                <defs>
+                  <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 8 5 L 0 9 z" fill="#38e8ff" />
+                  </marker>
+                  <marker id="arrow-lime" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 8 5 L 0 9 z" fill="#a3ff4d" />
+                  </marker>
+                  <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 8 5 L 0 9 z" fill="#ffb020" />
+                  </marker>
+                  <pattern id="bp-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e2733" stroke-width="0.6" />
+                  </pattern>
+                </defs>
+
+                <!-- Blueprint background -->
+                <rect x="0" y="0" width="1120" height="430" fill="#090c11" />
+                <rect x="0" y="0" width="1120" height="430" fill="url(#bp-grid)" opacity="0.65" />
+
+                <!-- Coordinate labels -->
+                <text x="20" y="24" fill="#526071" font-family="JetBrains Mono, monospace" font-size="9" letter-spacing="1.2">FLOW // PF-SYNTHESIS-PIPELINE</text>
+                <text x="1100" y="24" fill="#526071" font-family="JetBrains Mono, monospace" font-size="9" text-anchor="end">REV 0.1</text>
+
+                <!-- ROW 1: Main synthesis pipeline -->
+                <!-- Node 1: Request & Security Gate -->
+                <rect x="24" y="64" width="152" height="92" fill="#0d1117" stroke="#38e8ff" stroke-width="1.2" />
+                <text x="36" y="84" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">01 // INGRESS</text>
+                <text x="36" y="106" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="600">POST /run</text>
+                <text x="36" y="124" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">Rate limit · 64 KB cap</text>
+                <text x="36" y="139" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">API key · URL allowlist</text>
+
+                <!-- Connector 1 -> 2 -->
+                <line x1="176" y1="110" x2="206" y2="110" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+
+                <!-- Node 2: Serverless Fetcher -->
+                <rect x="210" y="64" width="160" height="92" fill="#0d1117" stroke="#2a3646" stroke-width="1.2" />
+                <text x="222" y="84" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">02 // FETCHER</text>
+                <text x="222" y="106" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="600">GitHub Tarball</text>
+                <text x="222" y="124" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">codeload HTTPS stream</text>
+                <text x="222" y="139" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">Tar-Slip &amp; SSRF guards</text>
+
+                <!-- Connector 2 -> 3 -->
+                <line x1="370" y1="110" x2="400" y2="110" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+
+                <!-- Node 3: Analyzer -->
+                <rect x="404" y="64" width="164" height="92" fill="#0d1117" stroke="#2a3646" stroke-width="1.2" />
+                <text x="416" y="84" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">03 // ANALYZER</text>
+                <text x="416" y="106" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="600">Manifest Scanner</text>
+                <text x="416" y="124" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">Py / Node / Java / Docker</text>
+                <text x="416" y="139" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">Prompt-injection check</text>
+
+                <!-- Connector 3 -> 4 -->
+                <line x1="568" y1="110" x2="598" y2="110" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+
+                <!-- Node 4: Generator -->
+                <rect x="602" y="64" width="164" height="92" fill="#0d1117" stroke="#2a3646" stroke-width="1.2" />
+                <text x="614" y="84" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">04 // GENERATOR</text>
+                <text x="614" y="106" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="600">YAML Synthesis</text>
+                <text x="614" y="124" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">GH Actions / Harness</text>
+                <text x="614" y="139" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">Least-priv · Deploy opt</text>
+
+                <!-- Connector 4 -> 5 -->
+                <line x1="766" y1="110" x2="796" y2="110" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+
+                <!-- Node 5: Validator -->
+                <rect x="800" y="64" width="160" height="92" fill="#0d1117" stroke="#2a3646" stroke-width="1.2" />
+                <text x="812" y="84" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">05 // VALIDATOR</text>
+                <text x="812" y="106" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="600">Lint &amp; Secrets</text>
+                <text x="812" y="124" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">SafeLoader · Schema</text>
+                <text x="812" y="139" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5">actionlint · Secret scan</text>
+
+                <!-- Connector 5 -> Decision Gate -->
+                <path d="M 880 156 L 880 202" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+
+                <!-- Decision Diamond: Confidence Gate -->
+                <polygon points="880,206 968,256 880,306 792,256" fill="#0d1117" stroke="#ffb020" stroke-width="1.4" />
+                <text x="880" y="250" fill="#ffb020" font-family="JetBrains Mono, monospace" font-size="8.5" text-anchor="middle">06 // GATE</text>
+                <text x="880" y="266" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="11.5" font-weight="600" text-anchor="middle">High confidence?</text>
+
+                <!-- Branch: YES -> Generated (Lime) -->
+                <path d="M 968 256 L 1018 256 L 1018 156" fill="none" stroke="#a3ff4d" stroke-width="1.4" marker-end="url(#arrow-lime)" />
+                <text x="980" y="247" fill="#a3ff4d" font-family="JetBrains Mono, monospace" font-size="8.5">YES</text>
+
+                <rect x="980" y="64" width="118" height="90" fill="#0d1117" stroke="#a3ff4d" stroke-width="1.2" />
+                <text x="992" y="84" fill="#a3ff4d" font-family="JetBrains Mono, monospace" font-size="8.5">STATUS</text>
+                <text x="992" y="106" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="12.5" font-weight="600">generated</text>
+                <text x="992" y="124" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8">Schema valid</text>
+                <text x="992" y="139" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8">Auto-ready</text>
+
+                <!-- Branch: NO -> Human Review (Amber) -->
+                <path d="M 880 306 L 880 338" stroke="#ffb020" stroke-width="1.4" marker-end="url(#arrow-amber)" />
+                <text x="889" y="326" fill="#ffb020" font-family="JetBrains Mono, monospace" font-size="8.5">NO</text>
+
+                <rect x="782" y="342" width="196" height="62" fill="#171208" stroke="#ffb020" stroke-width="1.2" />
+                <text x="794" y="362" fill="#ffb020" font-family="JetBrains Mono, monospace" font-size="8.5">HUMAN REVIEW FLAG</text>
+                <text x="794" y="381" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="11.5" font-weight="600">needs_human_review</text>
+                <text x="794" y="395" fill="#d9c291" font-family="JetBrains Mono, monospace" font-size="7.8">Missing tests · Deploy · Harness · Injection</text>
+
+                <!-- ROW 2: Live Branch Editing & Revert Loop -->
+                <rect x="24" y="218" width="698" height="186" fill="none" stroke="#1e2733" stroke-width="1" stroke-dasharray="5 4" />
+                <text x="38" y="236" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.5" letter-spacing="1">07 // CLIENT-SIDE SAFE EDITING &amp; LIVE VALIDATION LOOP</text>
+
+                <!-- Original Snapshot -->
+                <rect x="44" y="256" width="166" height="78" fill="#0d1117" stroke="#a3ff4d" stroke-width="1.2" />
+                <text x="56" y="276" fill="#a3ff4d" font-family="JetBrains Mono, monospace" font-size="8.5">SNAPSHOT (LOCKED)</text>
+                <text x="56" y="297" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="12.5" font-weight="600">original copy</text>
+                <text x="56" y="315" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.2">Immutable baseline</text>
+
+                <!-- Clone arrow -->
+                <line x1="210" y1="295" x2="250" y2="295" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+                <text x="230" y="287" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="7.5" text-anchor="middle">fork</text>
+
+                <!-- Live Draft Editor -->
+                <rect x="254" y="256" width="176" height="78" fill="#0d1117" stroke="#38e8ff" stroke-width="1.2" />
+                <text x="266" y="276" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">DRAFT EDITOR</text>
+                <text x="266" y="297" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="12.5" font-weight="600">Live YAML Edit</text>
+                <text x="266" y="315" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.2">Edit · Diff · Save · Copy</text>
+
+                <!-- Debounced validate arrow -->
+                <line x1="430" y1="295" x2="476" y2="295" stroke="#38e8ff" stroke-width="1.4" marker-end="url(#arrow-cyan)" />
+                <text x="453" y="287" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="7.5" text-anchor="middle">350ms</text>
+
+                <!-- POST /validate -->
+                <rect x="480" y="256" width="218" height="78" fill="#0d1117" stroke="#2a3646" stroke-width="1.2" />
+                <text x="492" y="276" fill="#38e8ff" font-family="JetBrains Mono, monospace" font-size="8.5">REAL-TIME CHECK</text>
+                <text x="492" y="297" fill="#ecf1f8" font-family="Space Grotesk, sans-serif" font-size="12.5" font-weight="600">POST /validate</text>
+                <text x="492" y="315" fill="#7a8a9e" font-family="JetBrains Mono, monospace" font-size="8.2">Schema · Secrets · actionlint</text>
+
+                <!-- 1-click Revert path -->
+                <path d="M 342 334 L 342 374 L 127 374 L 127 338" fill="none" stroke="#ffb020" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow-amber)" />
+                <text x="235" y="366" fill="#ffb020" font-family="JetBrains Mono, monospace" font-size="8.2" text-anchor="middle">1-click Revert restores original snapshot</text>
+
+                <!-- Output feeds snapshot -->
+                <path d="M 792 256 L 748 256 L 748 190 L 127 190 L 127 252" fill="none" stroke="#a3ff4d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrow-lime)" />
+                <text x="456" y="183" fill="#a3ff4d" font-family="JetBrains Mono, monospace" font-size="8" text-anchor="middle">Generated artifact initializes locked original snapshot + editable draft</text>
+              </svg>
+            </div>
+          </section>
+
+          <!-- 03: API Endpoints & Contract -->
+          <section class="panel info-section">
+            <div class="panel-title info-panel-title">
+              <span>03</span>
+              <div><small>Interface</small><h2>API endpoints &amp; response contract</h2></div>
+            </div>
+            <div class="endpoint-grid">
+              <article class="endpoint-card">
+                <div class="endpoint-head"><span class="method post">POST</span><code>/run</code></div>
+                <p>Downloads a public GitHub repo tarball, detects stack facts, synthesizes pipeline YAML, validates schema &amp; secrets, and returns a confidence-gated JSON contract.</p>
+                <pre class="mini-code">{
+  "input": {
+    "repo_url": "https://github.com/owner/repo",
+    "target": "github_actions",
+    "options": {
+      "include_deploy": true,
+      "environment": "staging"
+    }
+  }
+}</pre>
+              </article>
+
+              <article class="endpoint-card">
+                <div class="endpoint-head"><span class="method post">POST</span><code>/validate</code></div>
+                <p>Runs real-time validation on live-edited YAML (duplicate keys, alias-bomb guard, target schema, hard-coded secrets, and <code>actionlint</code> when available).</p>
+                <pre class="mini-code">{
+  "target": "github_actions",
+  "pipeline_yaml": "name: CI\n..."
+}
+// -&gt; { valid, errors, secret_findings,
+//      used_actionlint }</pre>
+              </article>
+
+              <article class="endpoint-card">
+                <div class="endpoint-head"><span class="method get">GET</span><code>/health</code></div>
+                <p>Lightweight liveness check used for deployment verification and monitoring.</p>
+                <div class="endpoint-head small-gap"><span class="method get">GET</span><code>/</code> &amp; <code>/info</code></div>
+                <p>Serves the single-screen Generator UI and this architecture blueprint page with strict CSP and security headers.</p>
+              </article>
+            </div>
+          </section>
+
+          <!-- 04: Security Architecture -->
+          <section class="panel info-section">
+            <div class="panel-title info-panel-title">
+              <span>04</span>
+              <div><small>Defense in depth</small><h2>Built-in security controls</h2></div>
+            </div>
+            <div class="security-grid">
+              <article>
+                <span class="sec-tag">SSRF &amp; URL</span>
+                <h3>Strict GitHub Allowlist</h3>
+                <p>Only clean <code>https://github.com/&lt;owner&gt;/&lt;repo&gt;</code> URLs accepted. Rejects HTTP, non-GitHub hosts, embedded credentials, query strings, non-443 ports, and disallowed redirects.</p>
+              </article>
+              <article>
+                <span class="sec-tag">ARCHIVE</span>
+                <h3>Tar-Slip &amp; Bomb Guards</h3>
+                <p>Tarball extraction blocks <code>..</code> traversal and absolute paths, skips symlinks/hardlinks/devices, and enforces streaming byte and file-count caps (50 MB / 2,500 files default).</p>
+              </article>
+              <article>
+                <span class="sec-tag">INJECTION</span>
+                <h3>Prompt &amp; YAML Safety</h3>
+                <p>Strips ANSI escapes, control chars, and Unicode bidi overrides. Flags instruction-override, secret-exfiltration, <code>curl | sh</code>, and risky <code>github.event.*</code> patterns for human review.</p>
+              </article>
+              <article>
+                <span class="sec-tag">SECRETS</span>
+                <h3>Hard-Coded Secret Scan</h3>
+                <p>Scans generated and edited YAML for API keys, tokens, private keys, and literal credential assignments while permitting <code>${{ secrets.* }}</code> and Harness secret references.</p>
+              </article>
+              <article>
+                <span class="sec-tag">ABUSE</span>
+                <h3>Rate Limiting &amp; Auth</h3>
+                <p>Sliding-window per-IP rate limiters (<code>429</code> + <code>Retry-After</code>), payload size caps (<code>413</code>), strict Pydantic <code>extra="forbid"</code> schemas, and optional constant-time <code>X-API-Key</code> auth.</p>
+              </article>
+              <article>
+                <span class="sec-tag">HEADERS</span>
+                <h3>Hardened HTTP Headers</h3>
+                <p>Sets <code>Content-Security-Policy</code>, <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy: no-referrer</code>, and <code>Cache-Control: no-store</code> on API mutations.</p>
+              </article>
+            </div>
+          </section>
+
+          <!-- 05: Tech Stack & Module Map -->
+          <section class="panel info-section">
+            <div class="panel-title info-panel-title">
+              <span>05</span>
+              <div><small>Codebase map</small><h2>Repository modules &amp; tech stack</h2></div>
+            </div>
+            <div class="module-grid">
+              <div class="module-item"><code>app/api.py</code><span>FastAPI routes, security middleware, rate limiting, and optional API-key enforcement.</span></div>
+              <div class="module-item"><code>app/fetcher.py</code><span>Serverless HTTPS GitHub tarball downloader with redirect checks and safe extraction.</span></div>
+              <div class="module-item"><code>app/analyzers/scanner.py</code><span>Deterministic manifest parser (Python, Node, Java, Docker) + prompt-injection scan.</span></div>
+              <div class="module-item"><code>app/generator.py</code><span>GitHub Actions (least-privilege) and Harness starter YAML synthesis with deploy support.</span></div>
+              <div class="module-item"><code>app/validator.py</code><span>Unique-key <code>SafeLoader</code>, structural schema checks, secret scan, and optional <code>actionlint</code>.</span></div>
+              <div class="module-item"><code>app/engine.py</code><span>Unified synthesis, validation, confidence calculation, and human-review gate logic.</span></div>
+              <div class="module-item"><code>app/security.py</code><span>URL/path allowlists, sanitizer, injection detector, secret scanner, and sliding-window limiter.</span></div>
+              <div class="module-item"><code>ui/*</code><span>Zero-build vanilla HTML/CSS/JS workspace with locked baseline copy, diff viewer, and revert.</span></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

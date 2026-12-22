@@ -25,6 +25,17 @@ def test_frontend_is_served() -> None:
     assert '/static/icon.svg' in response.text
     assert client.get("/static/icon.svg").status_code == 200
     assert client.get("/favicon.ico").status_code == 200
+    assert 'href="/info"' in response.text
+
+
+def test_info_page_is_served_with_flowchart() -> None:
+    response = client.get("/info")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "content-security-policy" in response.headers
+    assert "flowchart-svg" in response.text
+    assert "POST /run" in response.text
+    assert "POST /validate" in response.text
 
 
 def test_run_generates_python_pipeline(tmp_path: Path, monkeypatch) -> None:

@@ -89,6 +89,14 @@ def frontend() -> FileResponse:
     return FileResponse(index)
 
 
+@app.get("/info")
+def info_page() -> FileResponse:
+    page = ui_dir / "info.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="Info page not found")
+    return FileResponse(page)
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon() -> FileResponse:
     icon = ui_dir / "icon.svg"
