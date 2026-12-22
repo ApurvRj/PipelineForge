@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PipelineForge icon">
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#090C11" stroke="#2A3646" stroke-width="2" />
+  <path d="M10 16V10H16M48 10H54V16M54 48V54H48M16 54H10V48" fill="none" stroke="#38E8FF" stroke-opacity="0.45" stroke-width="1.5" />
+  <path d="M32 13L50 22V42L32 51L14 42V22L32 13Z" fill="#0D1117" stroke="#38E8FF" stroke-width="2.5" stroke-linejoin="miter" />
+  <path d="M22 26H37L43 32L37 38H22V26Z" fill="#38E8FF" fill-opacity="0.22" stroke="#38E8FF" stroke-width="2" stroke-linejoin="miter" />
+  <circle cx="32" cy="32" r="4" fill="#A3FF4D" />
+</svg>

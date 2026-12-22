@@ -22,6 +22,9 @@ def test_frontend_is_served() -> None:
     assert "text/html" in response.headers["content-type"]
     assert "PipelineForge" in response.text
     assert "content-security-policy" in response.headers
+    assert '/static/icon.svg' in response.text
+    assert client.get("/static/icon.svg").status_code == 200
+    assert client.get("/favicon.ico").status_code == 200
 
 
 def test_run_generates_python_pipeline(tmp_path: Path, monkeypatch) -> None:

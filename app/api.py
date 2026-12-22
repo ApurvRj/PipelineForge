@@ -89,6 +89,14 @@ def frontend() -> FileResponse:
     return FileResponse(index)
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    icon = ui_dir / "icon.svg"
+    if not icon.is_file():
+        raise HTTPException(status_code=404, detail="Icon not found")
+    return FileResponse(icon, media_type="image/svg+xml")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
