@@ -15,6 +15,7 @@ class Target(str, Enum):
 class RunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    use_llm: bool = True
     include_deploy: bool = False
     include_lint: bool = False
     include_security: bool = False
@@ -86,6 +87,8 @@ class Artifacts(BaseModel):
 class Report(BaseModel):
     schema_valid: bool = False
     validator_engine: str = "schema+semantic"
+    generation_mode: str = "deterministic"
+    llm_model: str | None = None
     warnings: list[str] = Field(default_factory=list)
     repairs_needed: int = 0
     stages: list[str] = Field(default_factory=list)

@@ -1,4 +1,4 @@
-"""Shared pipeline synthesis, validation, explanation, and human-review gating."""
+"""Shared pipeline synthesis, optional Gemini enhancement, validation, and gating."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from app.analyzers.scanner import AnalysisResult
 from app.generator import generate_pipeline
+from app.llm import enhance_with_gemini
 from app.models import Explanation, RunOptions, Target
 from app.validator import ValidationResult, validate_pipeline
 
@@ -20,26 +21,70 @@ class SynthesisOutcome:
     confidence: float
     validation: ValidationResult
     explanations: list[Explanation] = field(default_factory=list)
+    generation_mode: str = "deterministic"
+    llm_model: str | None = None
+    repairs_needed: int = 0
 
 
 def synthesize_and_gate(
     analysis: AnalysisResult,
     target: Target,
     options: RunOptions,
+    *,
+    allow_llm: bool = False,
+    client_ip: str = "internal",
 ) -> SynthesisOutcome:
     detected = analysis.detected
-    pipeline_yaml, generation_assumptions, stages, explanations = generate_pipeline(
+    baseline_yaml, generation_assumptions, stages, explanations = generate_pipeline(
         detected,
         target,
         options=options,
         python_install_commands=analysis.python_install_commands,
     )
-    validation = validate_pipeline(pipeline_yaml, target)
+    baseline_validation = validate_pipeline(baseline_yaml, target)
+
+    pipeline_yaml = baseline_yaml
+    validation = baseline_validation
+    generation_mode = "deterministic"
+    llm_model: str | None = None
+    repairs_needed = 0
+    llm_notes: list[str] = []
+
+    if allow_llm and options.use_llm and detected.language is not None:
+        llm_res = enhance_with_gemini(
+            detected=detected,
+            target=target,
+            options=options,
+            baseline_yaml=baseline_yaml,
+            baseline_validation=baseline_validation,
+            python_install_commands=analysis.python_install_commands,
+            client_ip=client_ip,
+        )
+        pipeline_yaml = llm_res.yaml_text
+        validation = llm_res.validation
+        generation_mode = llm_res.generation_mode
+        llm_model = llm_res.llm_model
+        repairs_needed = llm_res.repairs_needed
+        llm_notes = llm_res.notes
+        if generation_mode == "gemini":
+            explanations = [
+                Explanation(
+                    stage="llm",
+                    choice=f"Gemini ({llm_model})",
+                    reason=(
+                        "Refined the deterministic baseline with clearer step names, caching, and best practices; "
+                        "validated against schema, semantic rules, and secret scanning."
+                    ),
+                    evidence=f"Repairs executed: {repairs_needed}",
+                ),
+                *explanations,
+            ]
 
     assumptions = [
         *analysis.assumptions,
         *generation_assumptions,
         *analysis.security_findings,
+        *llm_notes,
         *validation.errors,
         *validation.warnings,
     ]
@@ -89,4 +134,7 @@ def synthesize_and_gate(
         confidence=confidence,
         validation=validation,
         explanations=explanations,
+        generation_mode=generation_mode,
+        llm_model=llm_model,
+        repairs_needed=repairs_needed,
     )

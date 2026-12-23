@@ -117,3 +117,20 @@ jobs:
 """
     res3 = validate_pipeline(floating, Target.GITHUB_ACTIONS)
     assert any("floating ref" in warn for warn in res3.warnings)
+
+    bad_key = """name: CI
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Build
+        name_prefix: maven
+        run: mvn test
+"""
+    res4 = validate_pipeline(bad_key, Target.GITHUB_ACTIONS)
+    assert res4.valid is False
+    assert any("unknown key" in err and "name_prefix" in err for err in res4.errors)

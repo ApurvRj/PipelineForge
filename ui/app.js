@@ -16,6 +16,7 @@ const downloadButton = document.querySelector("#download-button");
 const revertButton = document.querySelector("#revert-button");
 const toast = document.querySelector("#toast");
 
+const useLlmInput = document.querySelector("#use-llm");
 const includeLintInput = document.querySelector("#include-lint");
 const includeSecurityInput = document.querySelector("#include-security");
 const includeDeployInput = document.querySelector("#include-deploy");
@@ -114,6 +115,7 @@ form.addEventListener("submit", async (event) => {
   const repoUrl = repoUrlInput.value.trim();
   const branch = branchInput.value.trim() || null;
   const target = document.querySelector('input[name="target"]:checked').value;
+  const useLlm = useLlmInput ? useLlmInput.checked : true;
   const includeLint = includeLintInput.checked;
   const includeSecurity = includeSecurityInput.checked;
   const includeDeploy = includeDeployInput.checked;
@@ -143,6 +145,7 @@ form.addEventListener("submit", async (event) => {
           repo_url: repoUrl,
           target,
           options: {
+            use_llm: useLlm,
             include_lint: includeLint,
             include_security: includeSecurity,
             include_deploy: includeDeploy,
@@ -189,11 +192,16 @@ function renderResult(body, target) {
   document.querySelector("#stage-count").textContent = report.stages.length;
   document.querySelector("#validator-engine").textContent = formatEngineLabel(report.validator_engine);
 
-  if (report.commit_sha || report.cached) {
-    const parts = [];
-    if (report.branch) parts.push(report.branch);
-    if (report.commit_sha) parts.push(report.commit_sha.slice(0, 7));
-    if (report.cached) parts.push("cached");
+  const parts = [];
+  if (report.generation_mode === "gemini") {
+    parts.push(`gemini${report.repairs_needed ? ` · ${report.repairs_needed}r` : ""}`);
+  } else if (report.generation_mode === "deterministic_fallback") {
+    parts.push("fallback");
+  }
+  if (report.branch) parts.push(report.branch);
+  if (report.commit_sha) parts.push(report.commit_sha.slice(0, 7));
+  if (report.cached) parts.push("cached");
+  if (parts.length > 0) {
     metaChip.textContent = parts.join(" · ");
     metaChip.hidden = false;
   } else {

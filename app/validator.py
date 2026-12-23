@@ -19,6 +19,21 @@ _RISKY_EXPR_RE = re.compile(
 )
 _PIPE_SHELL_RE = re.compile(r"\b(curl|wget)\b[^\n|]{0,160}\|\s*(sh|bash|zsh|python3?)\b", re.IGNORECASE)
 _FLOATING_REF_RE = re.compile(r"@(main|master|HEAD|latest)$", re.IGNORECASE)
+_ALLOWED_STEP_KEYS = frozenset(
+    {
+        "id",
+        "if",
+        "name",
+        "uses",
+        "run",
+        "working-directory",
+        "shell",
+        "with",
+        "env",
+        "continue-on-error",
+        "timeout-minutes",
+    }
+)
 
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
@@ -166,6 +181,11 @@ def _validate_github_actions(parsed: dict, raw_yaml: str) -> tuple[list[str], li
             if not isinstance(step, dict) or ("uses" not in step and "run" not in step):
                 errors.append(f"Job '{job_name}' step {idx} must include 'uses' or 'run'.")
                 continue
+            unknown_keys = sorted(str(k) for k in step.keys() if str(k) not in _ALLOWED_STEP_KEYS)
+            if unknown_keys:
+                errors.append(
+                    f"Job '{job_name}' step {idx} contains unknown key(s): {', '.join(unknown_keys)}."
+                )
             uses = step.get("uses")
             if isinstance(uses, str) and not uses.startswith("./") and not uses.startswith("docker://"):
                 if "@" not in uses:

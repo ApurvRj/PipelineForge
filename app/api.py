@@ -15,7 +15,10 @@ from app.fetcher import (
     fetch_github_repository,
     resolve_commit_sha,
 )
+from app.llm import load_local_env
 from app.models import RunRequest, RunResponse, ValidateRequest, ValidateResponse
+
+load_local_env()
 from app.security import (
     RateLimiter,
     env_flag,
@@ -226,7 +229,13 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
         if temp_dir is not None:
             temp_dir.cleanup()
 
-    outcome = synthesize_and_gate(analysis, request.input.target, request.input.options)
+    outcome = synthesize_and_gate(
+        analysis,
+        request.input.target,
+        request.input.options,
+        allow_llm=True,
+        client_ip=client_ip,
+    )
     status = "needs_human_review" if outcome.needs_human_review else "generated"
     response = RunResponse(
         run_id=request.run_id,
@@ -238,8 +247,10 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
         report={
             "schema_valid": outcome.validation.valid,
             "validator_engine": outcome.validation.validator_engine,
+            "generation_mode": outcome.generation_mode,
+            "llm_model": outcome.llm_model,
             "warnings": outcome.validation.warnings,
-            "repairs_needed": 0,
+            "repairs_needed": outcome.repairs_needed,
             "stages": outcome.stages,
             "assumptions": outcome.assumptions,
             "explanations": outcome.explanations,
@@ -248,7 +259,7 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
             "cached": False,
         },
     )
-    if cache_key and commit_sha:
+    if cache_key and commit_sha and outcome.generation_mode != "deterministic_fallback":
         result_cache.set(cache_key, response.model_dump(mode="json"))
     return response
 
