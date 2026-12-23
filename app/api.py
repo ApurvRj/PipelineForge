@@ -12,6 +12,7 @@ from app.fetcher import (
     RepositoryEmptyError,
     RepositoryFetchError,
     RepositoryNotFoundError,
+    RepositorySizeError,
     fetch_github_repository,
     resolve_commit_sha,
 )
@@ -217,6 +218,8 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
             )
 
         analysis = analyze_repository_detailed(path)
+    except RepositorySizeError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RepositoryEmptyError as exc:

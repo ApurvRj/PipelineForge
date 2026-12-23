@@ -25,7 +25,7 @@ _GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Allows provider/model IDs like "openai/gpt-oss-120b" while blocking unsafe characters.
 _MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._/-]{3,80}$")
 _CODE_FENCE_RE = re.compile(r"^\s*```(?:ya?ml)?\s*\n(.*?)\n```\s*$", re.DOTALL | re.IGNORECASE)
-_TIMEOUT_SECONDS = 25
+_TIMEOUT_SECONDS = 10
 
 # Separate per-IP rate limiter for LLM calls (independent of /run limiter).
 llm_rate_limiter = RateLimiter(
@@ -190,7 +190,7 @@ def call_groq(
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.1,
-        "max_tokens": 1500,
+        "max_tokens": 2048,
     }
     request = urllib.request.Request(
         _GROQ_API_URL,
@@ -213,6 +213,9 @@ def call_groq(
     choices = body.get("choices") or []
     if not choices:
         raise RuntimeError("Groq API returned no completion choices.")
+    finish_reason = choices[0].get("finish_reason")
+    if finish_reason == "length":
+        raise RuntimeError("Groq output hit max generation size.")
     content = (choices[0].get("message") or {}).get("content") or ""
     if not content.strip():
         raise RuntimeError("Groq API returned empty YAML output.")

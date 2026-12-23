@@ -71,6 +71,24 @@ def test_extract_tarball_blocks_tar_slip_and_size_bomb(tmp_path: Path) -> None:
         extract_tarball_safely(big, tmp_path / "big", max_bytes=512)
 
 
+def test_extract_tarball_manifest_only_skips_heavy_blobs(tmp_path: Path) -> None:
+    buf = _make_tar_gz(
+        [
+            ("repo-abc/package.json", b'{"name":"demo","scripts":{"test":"vitest"}}', tarfile.REGTYPE),
+            ("repo-abc/pnpm-lock.yaml", b"huge-lockfile" * 100, tarfile.REGTYPE),
+            ("repo-abc/assets/video.mp4", b"x" * 5000, tarfile.REGTYPE),
+            ("repo-abc/services/api/pyproject.toml", b'[project]\nname="api"\n', tarfile.REGTYPE),
+        ]
+    )
+    out = tmp_path / "manifest_only"
+    extract_tarball_safely(buf, out, max_bytes=1024 * 1024, manifest_only=True, streaming=True)
+    assert (out / "package.json").read_bytes() == b'{"name":"demo","scripts":{"test":"vitest"}}'
+    # Marker files are stored as 0-byte existence markers
+    assert (out / "pnpm-lock.yaml").exists() and (out / "pnpm-lock.yaml").stat().st_size == 0
+    assert (out / "services" / "api" / "pyproject.toml").exists()
+    assert not (out / "assets" / "video.mp4").exists()
+
+
 def test_redirect_handler_blocks_non_github_hosts() -> None:
     handler = _SafeGitHubRedirectHandler()
     req = urllib.request.Request("https://codeload.github.com/a/b/tar.gz/HEAD")

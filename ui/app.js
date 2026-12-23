@@ -165,7 +165,12 @@ form.addEventListener("submit", async (event) => {
     renderResult(body, target);
   } catch (error) {
     stopProgressSteps();
-    renderError(error.message);
+    const msg = error && error.message ? error.message : "Unable to generate the pipeline";
+    const friendly =
+      msg === "Load failed" || msg === "Failed to fetch"
+        ? "Request timed out or the connection dropped (common on very large repos on serverless). Try disabling Groq AI or using a smaller repository."
+        : msg;
+    renderError(friendly);
   } finally {
     loadingState.hidden = true;
     generateButton.disabled = false;

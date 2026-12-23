@@ -95,9 +95,32 @@ def test_call_groq_uses_bearer_header_and_strips_fences(monkeypatch: pytest.Monk
     )
     assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert captured["headers"]["authorization"] == "Bearer test-groq-key"
-    assert captured["body"]["max_tokens"] == 1500
+    assert captured["body"]["max_tokens"] == 2048
     assert not out.startswith("```")
     assert "Build & Test Python" in out
+
+
+def test_call_groq_handles_truncated_max_generation_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _TruncatedResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, _n: int) -> bytes:
+            return json.dumps(
+                {"choices": [{"finish_reason": "length", "message": {"content": "name: CI\n"}}]}
+            ).encode("utf-8")
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_a, **_k: _TruncatedResp())
+    with pytest.raises(RuntimeError, match="max generation size"):
+        llm.call_groq(
+            api_key="test-groq-key",
+            model="llama-3.3-70b-versatile",
+            system_instruction="sys",
+            user_prompt="usr",
+        )
 
 
 def test_enhance_with_llm_success_and_repair_loop(monkeypatch: pytest.MonkeyPatch) -> None:
