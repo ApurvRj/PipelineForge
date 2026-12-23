@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from app.analyzers.scanner import AnalysisResult
 from app.generator import generate_pipeline
-from app.llm import enhance_with_gemini
+from app.llm import enhance_with_llm
 from app.models import Explanation, RunOptions, Target
 from app.validator import ValidationResult, validate_pipeline
 
@@ -51,7 +51,7 @@ def synthesize_and_gate(
     llm_notes: list[str] = []
 
     if allow_llm and options.use_llm and detected.language is not None:
-        llm_res = enhance_with_gemini(
+        llm_res = enhance_with_llm(
             detected=detected,
             target=target,
             options=options,
@@ -66,11 +66,11 @@ def synthesize_and_gate(
         llm_model = llm_res.llm_model
         repairs_needed = llm_res.repairs_needed
         llm_notes = llm_res.notes
-        if generation_mode == "gemini":
+        if generation_mode == "groq":
             explanations = [
                 Explanation(
                     stage="llm",
-                    choice=f"Gemini ({llm_model})",
+                    choice=f"Groq ({llm_model})",
                     reason=(
                         "Refined the deterministic baseline with clearer step names, caching, and best practices; "
                         "validated against schema, semantic rules, and secret scanning."

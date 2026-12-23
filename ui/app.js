@@ -193,8 +193,8 @@ function renderResult(body, target) {
   document.querySelector("#validator-engine").textContent = formatEngineLabel(report.validator_engine);
 
   const parts = [];
-  if (report.generation_mode === "gemini") {
-    parts.push(`gemini${report.repairs_needed ? ` · ${report.repairs_needed}r` : ""}`);
+  if (report.generation_mode === "groq") {
+    parts.push(`groq${report.repairs_needed ? ` · ${report.repairs_needed}r` : ""}`);
   } else if (report.generation_mode === "deterministic_fallback") {
     parts.push("fallback");
   }

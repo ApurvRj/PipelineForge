@@ -50,7 +50,7 @@ def _detected() -> Detected:
     )
 
 
-def test_prompt_isolates_untrusted_facts() -> None:
+def test_prompt_isolates_untrusted_facts_and_is_compact() -> None:
     prompt = llm.build_user_prompt(
         _detected(),
         Target.GITHUB_ACTIONS,
@@ -61,9 +61,11 @@ def test_prompt_isolates_untrusted_facts() -> None:
     assert '<repo_facts trusted="false">' in prompt
     assert "</repo_facts>" in prompt
     assert '<baseline_yaml trusted="false">' in prompt
+    # Compact single-line JSON saves tokens.
+    assert '{"lang":"python"' in prompt
 
 
-def test_call_gemini_uses_header_auth_not_query_string(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_call_groq_uses_bearer_header_and_strips_fences(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
     class _FakeResp:
@@ -75,42 +77,44 @@ def test_call_gemini_uses_header_auth_not_query_string(monkeypatch: pytest.Monke
 
         def read(self, _n: int) -> bytes:
             return json.dumps(
-                {"candidates": [{"content": {"parts": [{"text": f"```yaml\n{_VALID_GHA_YAML}```"}]}}]}
+                {"choices": [{"message": {"content": f"```yaml\n{_VALID_GHA_YAML}```"}}]}
             ).encode("utf-8")
 
     def _fake_urlopen(req: urllib.request.Request, timeout: int = 25):
         captured["url"] = req.full_url
         captured["headers"] = {k.lower(): v for k, v in req.header_items()}
+        captured["body"] = json.loads(req.data.decode("utf-8"))
         return _FakeResp()
 
     monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
-    out = llm.call_gemini(
-        api_key="test-header-key",
-        model="gemini-3.5-flash-lite",
+    out = llm.call_groq(
+        api_key="test-groq-key",
+        model="llama-3.3-70b-versatile",
         system_instruction="sys",
         user_prompt="usr",
     )
-    assert "key=" not in captured["url"]
-    assert captured["headers"]["x-goog-api-key"] == "test-header-key"
+    assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert captured["headers"]["authorization"] == "Bearer test-groq-key"
+    assert captured["body"]["max_tokens"] == 1500
     assert not out.startswith("```")
     assert "Build & Test Python" in out
 
 
-def test_enhance_with_gemini_success_and_repair_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+def test_enhance_with_llm_success_and_repair_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "fake-groq-key")
     monkeypatch.setenv("PIPELINEFORGE_LLM_MAX_REPAIRS", "2")
     baseline_val = validate_pipeline(_VALID_GHA_YAML, Target.GITHUB_ACTIONS)
 
-    # First call returns invalid YAML (missing runs-on), second call repairs it.
+    # First call emits invalid step key `name_prefix`, second repairs it.
     calls = iter(
         [
-            "name: CI\non: push\njobs:\n  build:\n    steps:\n      - run: echo oops\n",
+            "name: CI\non: push\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - name: Bad\n        name_prefix: maven\n        run: echo oops\n",
             _VALID_GHA_YAML,
         ]
     )
-    monkeypatch.setattr(llm, "call_gemini", lambda **_kwargs: next(calls))
+    monkeypatch.setattr(llm, "call_groq", lambda **_kwargs: next(calls))
 
-    res = llm.enhance_with_gemini(
+    res = llm.enhance_with_llm(
         detected=_detected(),
         target=Target.GITHUB_ACTIONS,
         options=RunOptions(use_llm=True),
@@ -119,20 +123,20 @@ def test_enhance_with_gemini_success_and_repair_loop(monkeypatch: pytest.MonkeyP
         python_install_commands=['pip install -e ".[dev]"'],
         client_ip="127.0.0.1",
     )
-    assert res.generation_mode == "gemini"
+    assert res.generation_mode == "groq"
     assert res.repairs_needed == 1
     assert res.validation.valid is True
 
 
-def test_enhance_with_gemini_rejects_secret_leak_and_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+def test_enhance_with_llm_rejects_secret_leak_and_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "fake-groq-key")
     monkeypatch.setenv("PIPELINEFORGE_LLM_MAX_REPAIRS", "1")
     baseline_val = validate_pipeline(_VALID_GHA_YAML, Target.GITHUB_ACTIONS)
 
     leaky = _VALID_GHA_YAML + "      - run: echo ghp_1234567890abcdefghij1234567890\n"
-    monkeypatch.setattr(llm, "call_gemini", lambda **_kwargs: leaky)
+    monkeypatch.setattr(llm, "call_groq", lambda **_kwargs: leaky)
 
-    res = llm.enhance_with_gemini(
+    res = llm.enhance_with_llm(
         detected=_detected(),
         target=Target.GITHUB_ACTIONS,
         options=RunOptions(use_llm=True),
@@ -146,8 +150,8 @@ def test_enhance_with_gemini_rejects_secret_leak_and_falls_back(monkeypatch: pyt
     assert res.validation.secret_findings == []
 
 
-def test_llm_rate_limiter_and_daily_spend_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+def test_llm_rate_limiter_and_daily_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "fake-groq-key")
     monkeypatch.setenv("PIPELINEFORGE_LLM_RATE_LIMIT_PER_MIN", "1")
     monkeypatch.setenv("PIPELINEFORGE_LLM_DAILY_LIMIT", "2")
     baseline_val = validate_pipeline(_VALID_GHA_YAML, Target.GITHUB_ACTIONS)
@@ -159,10 +163,9 @@ def test_llm_rate_limiter_and_daily_spend_cap(monkeypatch: pytest.MonkeyPatch) -
         hit_count += 1
         return _VALID_GHA_YAML
 
-    monkeypatch.setattr(llm, "call_gemini", _fake_call)
+    monkeypatch.setattr(llm, "call_groq", _fake_call)
 
-    # 1st call succeeds for IP A
-    r1 = llm.enhance_with_gemini(
+    r1 = llm.enhance_with_llm(
         detected=_detected(),
         target=Target.GITHUB_ACTIONS,
         options=RunOptions(use_llm=True),
@@ -171,10 +174,9 @@ def test_llm_rate_limiter_and_daily_spend_cap(monkeypatch: pytest.MonkeyPatch) -
         python_install_commands=None,
         client_ip="10.0.0.1",
     )
-    assert r1.generation_mode == "gemini"
+    assert r1.generation_mode == "groq"
 
-    # 2nd call from same IP hits per-IP LLM rate limit -> falls back without calling Gemini
-    r2 = llm.enhance_with_gemini(
+    r2 = llm.enhance_with_llm(
         detected=_detected(),
         target=Target.GITHUB_ACTIONS,
         options=RunOptions(use_llm=True),
@@ -187,8 +189,7 @@ def test_llm_rate_limiter_and_daily_spend_cap(monkeypatch: pytest.MonkeyPatch) -
     assert "rate limit" in r2.notes[0].lower()
     assert hit_count == 1
 
-    # Different IP succeeds once, then global daily spend cap blocks IP C
-    r3 = llm.enhance_with_gemini(
+    r3 = llm.enhance_with_llm(
         detected=_detected(),
         target=Target.GITHUB_ACTIONS,
         options=RunOptions(use_llm=True),
@@ -197,9 +198,9 @@ def test_llm_rate_limiter_and_daily_spend_cap(monkeypatch: pytest.MonkeyPatch) -
         python_install_commands=None,
         client_ip="10.0.0.2",
     )
-    assert r3.generation_mode == "gemini"
+    assert r3.generation_mode == "groq"
 
-    r4 = llm.enhance_with_gemini(
+    r4 = llm.enhance_with_llm(
         detected=_detected(),
         target=Target.GITHUB_ACTIONS,
         options=RunOptions(use_llm=True),
