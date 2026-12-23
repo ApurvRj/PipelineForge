@@ -37,6 +37,7 @@ _CONTENT_FILES = frozenset(
         "build.gradle",
         "build.gradle.kts",
         "Dockerfile",
+        "go.mod",
         "README.md",
         ".python-version",
         "runtime.txt",
@@ -55,7 +56,6 @@ _MARKER_FILES = frozenset(
         "mvnw",
         "gradlew",
         "Cargo.toml",
-        "go.mod",
         "Makefile",
     }
 )

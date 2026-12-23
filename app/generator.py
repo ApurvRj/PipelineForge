@@ -162,6 +162,32 @@ def generate_github_actions(
         ]
         test_command = f"{cmd_prefix} test"
         package_command = f"{cmd_prefix} package -DskipTests" if tool == "maven" else f"{cmd_prefix} assemble"
+    elif detected.language == "go":
+        go_ver = detected.versions.get("go", "1.22")
+        if "go" not in detected.versions:
+            assumptions.append("Go version not declared in go.mod; defaulted to 1.22.")
+        explanations.append(
+            Explanation(
+                stage="build",
+                choice=f"Go {go_ver} (go build / go test)",
+                reason=(
+                    f"Version from {detected.evidence.get('version')}."
+                    if "go" in detected.versions
+                    else "Defaulted to Go 1.22 because no go directive was found."
+                ),
+                evidence=detected.evidence.get("version") or "go.mod",
+            )
+        )
+        setup_lines = [
+            "      - uses: actions/setup-go@v5",
+            "        with:",
+            f'          go-version: "{go_ver}"',
+            "          cache: true",
+        ]
+        package_command = "go build ./..."
+        test_command = "go test ./..."
+        lint_command = "go vet ./..."
+        audit_command = "go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./..."
     else:
         assumptions.append("Unknown language: pipeline steps require manual review.")
 
@@ -457,6 +483,8 @@ def _build_harness_commands(detected: Detected, python_install_commands: list[st
             else "gradle"
         )
         return [f"{prefix} package -DskipTests" if detected.build_tool == "maven" else f"{prefix} assemble", f"{prefix} test"]
+    if detected.language == "go":
+        return ["go build ./...", "go test ./..."]
     return ['echo "Unknown language: configure build and test steps manually"']
 
 

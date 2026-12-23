@@ -20,7 +20,7 @@ from app.models import Detected, RunOptions, Target
 from app.security import RateLimiter, env_int, sanitize_untrusted_text, wrap_untrusted_context
 from app.validator import ValidationResult, validate_pipeline
 
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"
 _GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Allows provider/model IDs like "openai/gpt-oss-120b" while blocking unsafe characters.
 _MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._/-]{3,80}$")

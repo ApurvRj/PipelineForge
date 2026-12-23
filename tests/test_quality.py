@@ -134,3 +134,17 @@ jobs:
     res4 = validate_pipeline(bad_key, Target.GITHUB_ACTIONS)
     assert res4.valid is False
     assert any("unknown key" in err and "name_prefix" in err for err in res4.errors)
+
+
+def test_go_module_detection_and_pipeline(tmp_path: Path) -> None:
+    (tmp_path / "go.mod").write_text("module example.com/svc\n\ngo 1.23\n", encoding="utf-8")
+    res = analyze_repository_detailed(tmp_path)
+    assert res.detected.language == "go"
+    assert res.detected.build_tool == "go"
+    assert res.detected.versions["go"] == "1.23"
+    outcome = synthesize_and_gate(res, Target.GITHUB_ACTIONS, RunOptions(include_lint=True, include_security=True))
+    assert outcome.validation.valid is True
+    assert "actions/setup-go@v5" in outcome.pipeline_yaml
+    assert 'go-version: "1.23"' in outcome.pipeline_yaml
+    assert "go vet ./..." in outcome.pipeline_yaml
+    assert "go test ./..." in outcome.pipeline_yaml

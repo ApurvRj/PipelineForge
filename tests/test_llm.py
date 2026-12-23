@@ -89,7 +89,7 @@ def test_call_groq_uses_bearer_header_and_strips_fences(monkeypatch: pytest.Monk
     monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
     out = llm.call_groq(
         api_key="test-groq-key",
-        model="llama-3.3-70b-versatile",
+        model="qwen/qwen3.8-27b",
         system_instruction="sys",
         user_prompt="usr",
     )
@@ -117,7 +117,7 @@ def test_call_groq_handles_truncated_max_generation_size(monkeypatch: pytest.Mon
     with pytest.raises(RuntimeError, match="max generation size"):
         llm.call_groq(
             api_key="test-groq-key",
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             system_instruction="sys",
             user_prompt="usr",
         )

@@ -34,6 +34,7 @@ _JAVA_GRADLE_VERSION_RE = re.compile(
     r"(?:sourceCompatibility\s*=\s*['\"]?(?:VERSION_)?|JavaLanguageVersion\.of\()(\d+(?:_\d+|\.\d+)?)",
     re.IGNORECASE,
 )
+_GO_VERSION_RE = re.compile(r"^go\s+(\d+\.\d+(?:\.\d+)?)", re.MULTILINE)
 
 
 @dataclass
@@ -75,6 +76,7 @@ def analyze_repository_detailed(repo_path: str | Path) -> AnalysisResult:
     node_pkg = _safe_file(root, "package.json")
     java_pom = _safe_file(root, "pom.xml")
     java_gradle = _safe_file(root, "build.gradle") or _safe_file(root, "build.gradle.kts")
+    go_mod = _safe_file(root, "go.mod")
 
     if py_pyproject or py_reqs:
         languages.append("python")
@@ -82,10 +84,12 @@ def analyze_repository_detailed(repo_path: str | Path) -> AnalysisResult:
         languages.append("javascript")
     if java_pom or java_gradle:
         languages.append("java")
+    if go_mod:
+        languages.append("go")
 
     # Detect secondary/unusual ecosystems explicitly.
     unusual_tools: list[str] = []
-    for marker, label in (("Cargo.toml", "Rust/Cargo"), ("go.mod", "Go modules"), ("Makefile", "Make")):
+    for marker, label in (("Cargo.toml", "Rust/Cargo"), ("Makefile", "Make")):
         if _safe_file(root, marker):
             unusual_tools.append(label)
 
@@ -119,6 +123,14 @@ def analyze_repository_detailed(repo_path: str | Path) -> AnalysisResult:
         versions.update(java_info["versions"])
         evidence.update(java_info["evidence"])
         assumptions.extend(java_info["assumptions"])
+    elif primary == "go":
+        go_info = _analyze_go(go_mod)
+        build_tool = go_info["build_tool"]
+        test_framework = go_info["test_framework"]
+        linter = go_info["linter"]
+        versions.update(go_info["versions"])
+        evidence.update(go_info["evidence"])
+        assumptions.extend(go_info["assumptions"])
 
     dockerfile = _safe_file(root, "Dockerfile") is not None
     if dockerfile:
@@ -132,9 +144,14 @@ def analyze_repository_detailed(repo_path: str | Path) -> AnalysisResult:
     monorepo = len(services) >= 2 or (not primary and len(services) >= 1)
 
     if len(languages) > 1:
-        assumptions.append(
-            f"Multiple languages detected ({', '.join(languages)}); generated pipeline targets '{primary or languages[0]}' — review secondary stacks."
-        )
+        if primary:
+            assumptions.append(
+                f"Multiple languages detected ({', '.join(languages)}); generated pipeline targets root '{primary}' — review secondary stacks."
+            )
+        else:
+            assumptions.append(
+                f"Multiple languages detected in subdirectories ({', '.join(languages)}) with no supported root manifest — configure per-service jobs."
+            )
     if monorepo:
         assumptions.append(
             f"Monorepo / multi-service layout detected ({', '.join(services[:5])}); configure per-service jobs or working-directory paths."
@@ -143,7 +160,7 @@ def analyze_repository_detailed(repo_path: str | Path) -> AnalysisResult:
         unsupported_reason = f"Unsupported build tool(s) detected: {', '.join(unusual_tools)}."
         assumptions.append(f"{unsupported_reason} Manual workflow configuration required.")
     elif not primary and not monorepo:
-        unsupported_reason = "No supported manifests found (expected Python, Node/JS, or Java)."
+        unsupported_reason = "No supported manifests found (expected Python, Node/JS, Java, or Go)."
         assumptions.append(unsupported_reason)
 
     if test_framework is None:
@@ -399,6 +416,29 @@ def _analyze_java(root: Path, pom: Path | None, gradle: Path | None) -> dict:
     }
 
 
+def _analyze_go(go_mod: Path | None) -> dict:
+    versions: dict[str, str] = {}
+    evidence: dict[str, str] = {
+        "language": "go.mod",
+        "build_tool": "go.mod",
+        "test_framework": "go.mod (stdlib go test)",
+        "linter": "go.mod (go vet)",
+    }
+    text = _read_safe_text(go_mod)
+    match = _GO_VERSION_RE.search(text)
+    if match:
+        versions["go"] = match.group(1)
+        evidence["version"] = "go.mod"
+    return {
+        "build_tool": "go",
+        "test_framework": "go test",
+        "linter": "go vet",
+        "versions": versions,
+        "evidence": evidence,
+        "assumptions": [],
+    }
+
+
 def _detect_services(root: Path) -> tuple[list[str], list[str]]:
     services: list[str] = []
     found_langs: list[str] = []
@@ -432,6 +472,8 @@ def _manifest_to_language(manifest: str) -> str | None:
         return "javascript"
     if manifest in ("pom.xml", "build.gradle", "build.gradle.kts"):
         return "java"
+    if manifest == "go.mod":
+        return "go"
     return None
 
 

@@ -9,7 +9,7 @@
 - **Deterministic manifest analysis** (`app/analyzers/scanner.py`): extracts language(s), runtime versions, build tools, lockfiles (`uv.lock`, `poetry.lock`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), test frameworks, linters (`ruff`, `flake8`, `eslint`), Java wrappers (`mvnw`/`gradlew` vs. `mvn`/`gradle`), Node `scripts`, Dockerfiles, monorepo/multi-service layouts, and the exact **evidence file** behind each detection.
 - **Serverless GitHub fetcher** (`app/fetcher.py`): downloads repositories via `codeload.github.com` HTTPS tarballs (no `git` binary needed — runs cleanly on Vercel). Supports `/tree/<branch>` URLs, explicit `branch`, optional read-only `GITHUB_TOKEN` for private repos, commit-SHA resolution, strict redirect allowlists, Tar-Slip protection, and streaming byte/file caps.
 - **Grounded YAML synthesis** (`app/generator.py`): emits GitHub Actions workflows with `permissions: contents: read`, `concurrency` cancellation, `timeout-minutes`, version-pinned actions, dependency caching, optional **lint**, **security** (`gitleaks` + dependency audit), and placeholder **deploy** stages, plus a rationale list explaining every choice. Harness YAML is available and explicitly labelled **Experimental**.
-- **Optional Groq LLM refinement + repair loop** (`app/llm.py`): uses **Groq** (`llama-3.3-70b-versatile` via stdlib HTTPS, zero extra SDKs) with compact token-saving prompts, `max_tokens: 1500`, prompt-injection isolation (`<repo_facts trusted="false">`), per-IP rate limiting, a UTC daily call cap, capped repair attempts, and automatic fallback to the verified deterministic baseline.
+- **Optional Groq LLM refinement + repair loop** (`app/llm.py`): uses **Groq** (`qwen/qwen3.8-27b` via stdlib HTTPS, zero extra SDKs) with compact token-saving prompts, `max_tokens: 1500`, prompt-injection isolation (`<repo_facts trusted="false">`), per-IP rate limiting, a UTC daily call cap, capped repair attempts, and automatic fallback to the verified deterministic baseline.
 - **Honest validation & secret scanning** (`app/validator.py`): unique-key `SafeLoader`, alias-bomb guard, strict allowed GitHub Actions step keys (catches hallucinated keys like `name_prefix:`), `needs:` dependency checks, unpinned/floating ref checks, risky `github.event.*` / `curl | sh` blocking, hard-coded secret detection, and automatic **`actionlint`** execution when installed on `PATH`. The UI reports the exact engine that ran (`actionlint`, `schema+semantic`, or `harness-schema`).
 - **Live editor with protected baseline copy** (`ui/`): architectural dark-mode single-screen workspace with 4 one-click sample repos, step-by-step loading progress, `Edit` / `Original` / `Diff` tabs, real-time `POST /validate`, **`Reset to generated`**, `Save` & `Copy`, and a dedicated **`/info`** architecture page with an inline SVG flowchart.
 - **Commit-SHA TTL caching** (`app/cache.py`): caches non-fallback responses by `(repo_url, branch, commit_sha, target, options)` to avoid repeat downloads and LLM calls.
@@ -89,7 +89,7 @@ Response:
     "schema_valid": true,
     "validator_engine": "schema+semantic",
     "generation_mode": "groq",
-    "llm_model": "llama-3.3-70b-versatile",
+    "llm_model": "qwen/qwen3.8-27b",
     "warnings": [],
     "repairs_needed": 0,
     "stages": ["build", "test", "scan"],
@@ -167,7 +167,7 @@ uvicorn app.api:app --reload
 | Variable | Default | Purpose |
 |---|---|---|
 | `GROQ_API_KEY` | _(unset)_ | Optional Groq key for LLM refinement & repair (falls back to deterministic YAML if unset) |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq model ID |
+| `GROQ_MODEL` | `qwen/qwen3.8-27b` | Groq model ID |
 | `GITHUB_TOKEN` | _(unset)_ | Optional read-only token for private repos & higher GitHub API rate limits |
 | `PIPELINEFORGE_API_KEY` | _(unset)_ | Optional `X-API-Key` enforcement on API routes |
 | `PIPELINEFORGE_RATE_LIMIT_PER_MIN` | `10` | Per-IP `/run` limit |
