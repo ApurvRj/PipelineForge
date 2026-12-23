@@ -1,8 +1,9 @@
-"""Validation for generated GitHub Actions and Harness pipeline YAML."""
+"""Validation for generated and user-edited GitHub Actions and Harness pipeline YAML."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 import shutil
 import subprocess
 import yaml
@@ -11,6 +12,13 @@ from app.models import Target
 from app.security import scan_for_secrets
 
 MAX_YAML_BYTES = 128 * 1024
+
+_RISKY_EXPR_RE = re.compile(
+    r"\$\{\{\s*github\.event\.(issue|pull_request|comment|head_commit|commits)",
+    re.IGNORECASE,
+)
+_PIPE_SHELL_RE = re.compile(r"\b(curl|wget)\b[^\n|]{0,160}\|\s*(sh|bash|zsh|python3?)\b", re.IGNORECASE)
+_FLOATING_REF_RE = re.compile(r"@(main|master|HEAD|latest)$", re.IGNORECASE)
 
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
@@ -41,27 +49,32 @@ _UniqueKeySafeLoader.add_constructor(
 @dataclass
 class ValidationResult:
     valid: bool
+    validator_engine: str = "schema+semantic"
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
     secret_findings: list[str] = field(default_factory=list)
     used_actionlint: bool = False
 
 
 def validate_pipeline(pipeline_yaml: str, target: Target) -> ValidationResult:
-    """Validate YAML syntax, structural schema, secrets, and actionlint (when installed)."""
+    """Validate YAML syntax, semantic rules, secrets, and actionlint (when installed)."""
     errors: list[str] = []
+    warnings: list[str] = []
+    engine = "harness-schema" if target == Target.HARNESS else "schema+semantic"
+
     if not pipeline_yaml.strip():
-        return ValidationResult(valid=False, errors=["Generated pipeline YAML is empty."])
+        return ValidationResult(valid=False, validator_engine=engine, errors=["Generated pipeline YAML is empty."])
     if len(pipeline_yaml.encode("utf-8")) > MAX_YAML_BYTES:
-        return ValidationResult(valid=False, errors=["Generated pipeline YAML exceeds size limit."])
+        return ValidationResult(valid=False, validator_engine=engine, errors=["Generated pipeline YAML exceeds size limit."])
 
     secret_findings = scan_for_secrets(pipeline_yaml)
     if secret_findings:
         errors.append(f"Potential hard-coded secrets detected: {', '.join(secret_findings)}.")
 
-    # Guard against YAML alias bombs before loading.
     if pipeline_yaml.count("&") > 20 or pipeline_yaml.count("*") > 30:
         return ValidationResult(
             valid=False,
+            validator_engine=engine,
             errors=["YAML contains an excessive number of anchors or aliases."],
             secret_findings=secret_findings,
         )
@@ -71,6 +84,7 @@ def validate_pipeline(pipeline_yaml: str, target: Target) -> ValidationResult:
     except yaml.YAMLError as exc:
         return ValidationResult(
             valid=False,
+            validator_engine=engine,
             errors=[f"Invalid YAML syntax: {exc.__class__.__name__}."],
             secret_findings=secret_findings,
         )
@@ -78,44 +92,72 @@ def validate_pipeline(pipeline_yaml: str, target: Target) -> ValidationResult:
     if not isinstance(parsed, dict):
         return ValidationResult(
             valid=False,
+            validator_engine=engine,
             errors=["Pipeline YAML root must be a mapping."],
             secret_findings=secret_findings,
         )
 
     used_actionlint = False
     if target == Target.GITHUB_ACTIONS:
-        errors.extend(_validate_github_actions_schema(parsed))
+        gha_errors, gha_warnings = _validate_github_actions(parsed, pipeline_yaml)
+        errors.extend(gha_errors)
+        warnings.extend(gha_warnings)
         actionlint_bin = shutil.which("actionlint")
         if actionlint_bin:
             used_actionlint = True
+            engine = "actionlint"
             errors.extend(_run_actionlint(actionlint_bin, pipeline_yaml))
     elif target == Target.HARNESS:
         errors.extend(_validate_harness_schema(parsed))
 
     return ValidationResult(
         valid=len(errors) == 0,
+        validator_engine=engine,
         errors=errors,
+        warnings=warnings,
         secret_findings=secret_findings,
         used_actionlint=used_actionlint,
     )
 
 
-def _validate_github_actions_schema(parsed: dict) -> list[str]:
+def _validate_github_actions(parsed: dict, raw_yaml: str) -> tuple[list[str], list[str]]:
     errors: list[str] = []
-    # PyYAML parses bare `on:` as boolean True unless quoted.
+    warnings: list[str] = []
+
     if "on" not in parsed and True not in parsed:
         errors.append("GitHub Actions workflow is missing required 'on' trigger.")
+    if "permissions" not in parsed:
+        warnings.append("Missing top-level 'permissions:' block; consider setting 'permissions: contents: read'.")
+
+    if _RISKY_EXPR_RE.search(raw_yaml):
+        errors.append("Unsafe github.event.* expression detected; pass untrusted inputs via env: instead.")
+    if _PIPE_SHELL_RE.search(raw_yaml):
+        errors.append("Unsafe curl/wget pipe-to-shell command detected.")
+
     jobs = parsed.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
         errors.append("GitHub Actions workflow must define at least one job under 'jobs'.")
-        return errors
+        return errors, warnings
 
+    job_names = set(jobs.keys())
     for job_name, job_cfg in jobs.items():
         if not isinstance(job_cfg, dict):
             errors.append(f"Job '{job_name}' must be a mapping.")
             continue
         if "runs-on" not in job_cfg:
             errors.append(f"Job '{job_name}' is missing 'runs-on'.")
+        if "timeout-minutes" not in job_cfg:
+            warnings.append(f"Job '{job_name}' has no 'timeout-minutes:' limit.")
+
+        needs = job_cfg.get("needs")
+        if needs is not None:
+            deps = [needs] if isinstance(needs, str) else needs if isinstance(needs, list) else []
+            for dep in deps:
+                if dep == job_name:
+                    errors.append(f"Job '{job_name}' cannot depend on itself in 'needs'.")
+                elif dep not in job_names:
+                    errors.append(f"Job '{job_name}' references unknown dependency '{dep}' in 'needs'.")
+
         steps = job_cfg.get("steps")
         if not isinstance(steps, list) or not steps:
             errors.append(f"Job '{job_name}' must define at least one step.")
@@ -123,7 +165,15 @@ def _validate_github_actions_schema(parsed: dict) -> list[str]:
         for idx, step in enumerate(steps, start=1):
             if not isinstance(step, dict) or ("uses" not in step and "run" not in step):
                 errors.append(f"Job '{job_name}' step {idx} must include 'uses' or 'run'.")
-    return errors
+                continue
+            uses = step.get("uses")
+            if isinstance(uses, str) and not uses.startswith("./") and not uses.startswith("docker://"):
+                if "@" not in uses:
+                    errors.append(f"Job '{job_name}' step {idx} action '{uses}' is missing a version/SHA pin.")
+                elif _FLOATING_REF_RE.search(uses):
+                    warnings.append(f"Job '{job_name}' step {idx} action '{uses}' uses a floating ref; pin to a version tag or SHA.")
+
+    return errors, warnings
 
 
 def _validate_harness_schema(parsed: dict) -> list[str]:

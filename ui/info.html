@@ -298,14 +298,41 @@
               <div><small>Codebase map</small><h2>Repository modules &amp; tech stack</h2></div>
             </div>
             <div class="module-grid">
-              <div class="module-item"><code>app/api.py</code><span>FastAPI routes, security middleware, rate limiting, and optional API-key enforcement.</span></div>
-              <div class="module-item"><code>app/fetcher.py</code><span>Serverless HTTPS GitHub tarball downloader with redirect checks and safe extraction.</span></div>
-              <div class="module-item"><code>app/analyzers/scanner.py</code><span>Deterministic manifest parser (Python, Node, Java, Docker) + prompt-injection scan.</span></div>
-              <div class="module-item"><code>app/generator.py</code><span>GitHub Actions (least-privilege) and Harness starter YAML synthesis with deploy support.</span></div>
-              <div class="module-item"><code>app/validator.py</code><span>Unique-key <code>SafeLoader</code>, structural schema checks, secret scan, and optional <code>actionlint</code>.</span></div>
-              <div class="module-item"><code>app/engine.py</code><span>Unified synthesis, validation, confidence calculation, and human-review gate logic.</span></div>
-              <div class="module-item"><code>app/security.py</code><span>URL/path allowlists, sanitizer, injection detector, secret scanner, and sliding-window limiter.</span></div>
-              <div class="module-item"><code>ui/*</code><span>Zero-build vanilla HTML/CSS/JS workspace with locked baseline copy, diff viewer, and revert.</span></div>
+              <div class="module-item"><code>app/api.py</code><span>FastAPI routes, security middleware, rate limiting, commit-SHA caching, and optional API-key enforcement.</span></div>
+              <div class="module-item"><code>app/fetcher.py</code><span>Serverless HTTPS GitHub tarball downloader with branch support, optional read-only <code>GITHUB_TOKEN</code>, redirect checks, and safe extraction.</span></div>
+              <div class="module-item"><code>app/analyzers/scanner.py</code><span>Deterministic manifest parser (Python, Node, Java, Docker, versions, lockfiles, monorepos, wrappers, evidence) + prompt-injection scan.</span></div>
+              <div class="module-item"><code>app/generator.py</code><span>Grounded GitHub Actions (least-privilege, timeouts, caching, lint/security/deploy) and experimental Harness starter YAML.</span></div>
+              <div class="module-item"><code>app/validator.py</code><span>Unique-key <code>SafeLoader</code>, semantic workflow checks (<code>needs:</code>, pins, permissions, timeouts), secret scan, and optional <code>actionlint</code>.</span></div>
+              <div class="module-item"><code>app/engine.py</code><span>Unified synthesis, validation, rationale/explanations, confidence calculation, and human-review gate logic.</span></div>
+              <div class="module-item"><code>app/cache.py</code><span>Bounded in-memory LRU/TTL cache keyed by repo URL, branch, commit SHA, target, and options.</span></div>
+              <div class="module-item"><code>app/security.py</code><span>URL/branch/path allowlists, sanitizer, injection detector, secret scanner, and sliding-window limiter.</span></div>
+              <div class="module-item"><code>eval/run_eval.py</code><span>Standalone 18-case CLI evaluation runner (labelled synthetic fixtures; see <code>eval/RESULTS.md</code>).</span></div>
+              <div class="module-item"><code>ui/*</code><span>Zero-build vanilla HTML/CSS/JS workspace with sample repos, rationale list, diff viewer, and reset-to-generated.</span></div>
+            </div>
+          </section>
+
+          <!-- 06: Known Limits & Honesty -->
+          <section class="panel info-section">
+            <div class="panel-title info-panel-title">
+              <span>06</span>
+              <div><small>Transparency</small><h2>Current limitations &amp; roadmap</h2></div>
+            </div>
+            <div class="security-grid">
+              <article>
+                <span class="sec-tag">LINTER</span>
+                <h3>actionlint on Serverless</h3>
+                <p>The Python validator runs strict YAML + semantic workflow checks everywhere, and automatically runs <code>actionlint</code> when installed locally. Vercel's Python runtime does not bundle the <code>actionlint</code> binary — the UI explicitly reports which engine ran.</p>
+              </article>
+              <article>
+                <span class="sec-tag">EVIDENCE</span>
+                <h3>Green-Run Verification</h3>
+                <p>Offline evals test 18 synthetic fixtures (Python, Node, Java, monorepo, multi-language, missing lockfile, Cargo, prompt injection, Harness). Live green-run checks on GitHub Actions forks are not yet automated and require a fork token.</p>
+              </article>
+              <article>
+                <span class="sec-tag">ECOSYSTEM</span>
+                <h3>Harness &amp; DeployDoctor</h3>
+                <p>Harness output is explicitly labelled <strong>Experimental</strong>. Deploy stages remain placeholder templates (no invented targets). Chaining failure logs into DeployDoctor is planned on the suite's shared Pydantic contract.</p>
+              </article>
             </div>
           </section>
         </div>

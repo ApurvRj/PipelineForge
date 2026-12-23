@@ -15,6 +15,7 @@ GITHUB_HOSTS = frozenset({"github.com", "www.github.com"})
 _GITHUB_SEGMENT_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$")
 _ENV_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 _SAFE_EXTRA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+_GIT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/\-]{0,127}$")
 
 # Strip ASCII control characters (except tab/newline), ANSI escapes, and Unicode bidi overrides
 # (Trojan Source / hidden instruction smuggling).
@@ -107,9 +108,16 @@ def env_int(name: str, default: int, *, minimum: int = 1, maximum: int = 10_000)
 def validate_github_url(repo_url: str) -> str:
     """Validate and normalize a public GitHub HTTPS repository URL.
 
+    Also strips `/tree/<branch>` when present; use `parse_github_ref` to extract the branch.
     Raises ValueError for non-GitHub hosts, non-HTTPS schemes, credentials,
     query/fragment components, option-like strings, or malformed owner/repo paths.
     """
+    owner, repo, _branch = parse_github_url(repo_url)
+    return f"https://github.com/{owner}/{repo}.git"
+
+
+def parse_github_url(repo_url: str) -> tuple[str, str, str | None]:
+    """Parse a GitHub HTTPS URL into `(owner, repo, optional_branch)` safely."""
     cleaned = repo_url.strip()
     if not cleaned:
         raise ValueError("Repository URL must not be empty.")
@@ -133,10 +141,17 @@ def validate_github_url(repo_url: str) -> str:
         raise ValueError("Query parameters and fragments are not allowed in repository URLs.")
 
     parts = [segment for segment in parsed.path.split("/") if segment]
-    if len(parts) != 2:
-        raise ValueError("Repository URL must match https://github.com/<owner>/<repo>.")
+    branch: str | None = None
+    if len(parts) >= 4 and parts[2] == "tree":
+        owner, repo = parts[0], parts[1]
+        branch = sanitize_git_ref("/".join(parts[3:]))
+    elif len(parts) == 2:
+        owner, repo = parts
+    else:
+        raise ValueError(
+            "Repository URL must match https://github.com/<owner>/<repo> (or /tree/<branch>)."
+        )
 
-    owner, repo = parts
     if repo.endswith(".git"):
         repo = repo[:-4]
 
@@ -145,7 +160,23 @@ def validate_github_url(repo_url: str) -> str:
     if not _GITHUB_SEGMENT_RE.match(owner) or not _GITHUB_SEGMENT_RE.match(repo):
         raise ValueError("Repository owner or name contains invalid characters.")
 
-    return f"https://github.com/{owner}/{repo}.git"
+    return owner, repo, branch
+
+
+def sanitize_git_ref(ref: str | None) -> str | None:
+    """Strictly validate a branch/tag ref against safe characters and traversal rules."""
+    if ref is None:
+        return None
+    cleaned = ref.strip()
+    if not cleaned:
+        return None
+    if ".." in cleaned or "//" in cleaned or cleaned.endswith("/") or cleaned.endswith(".lock"):
+        raise ValueError("Invalid branch or ref name.")
+    if not _GIT_REF_RE.match(cleaned):
+        raise ValueError(
+            "Branch name must use only letters, digits, dots, slashes, hyphens, and underscores."
+        )
+    return cleaned
 
 
 def resolve_local_path(repo_url: str) -> Path | None:

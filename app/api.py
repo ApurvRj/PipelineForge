@@ -6,13 +6,21 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analyzers.scanner import analyze_repository_detailed
+from app.cache import ResultCache
 from app.engine import synthesize_and_gate
-from app.fetcher import RepositoryFetchError, RepositoryNotFoundError, fetch_github_repository
+from app.fetcher import (
+    RepositoryEmptyError,
+    RepositoryFetchError,
+    RepositoryNotFoundError,
+    fetch_github_repository,
+    resolve_commit_sha,
+)
 from app.models import RunRequest, RunResponse, ValidateRequest, ValidateResponse
 from app.security import (
     RateLimiter,
     env_flag,
     env_int,
+    parse_github_url,
     resolve_local_path,
     verify_api_key,
 )
@@ -29,6 +37,10 @@ rate_limiter = RateLimiter(
 validate_rate_limiter = RateLimiter(
     max_requests=env_int("PIPELINEFORGE_VALIDATE_RATE_LIMIT_PER_MIN", 60, minimum=1, maximum=600),
     window_seconds=60,
+)
+result_cache = ResultCache(
+    max_entries=env_int("PIPELINEFORGE_CACHE_MAX_ENTRIES", 128, minimum=1, maximum=2048),
+    ttl_seconds=env_int("PIPELINEFORGE_CACHE_TTL_SECONDS", 900, minimum=10, maximum=86400),
 )
 
 ui_dir = Path(__file__).resolve().parent.parent / "ui"
@@ -130,7 +142,9 @@ def validate(request: ValidateRequest, http_request: Request) -> ValidateRespons
     result = validate_pipeline(request.pipeline_yaml, request.target)
     return ValidateResponse(
         valid=result.valid,
+        validator_engine=result.validator_engine,
         errors=result.errors,
+        warnings=result.warnings,
         secret_findings=result.secret_findings,
         used_actionlint=result.used_actionlint,
     )
@@ -158,18 +172,52 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
         )
 
     repo_url = request.input.repo_url
+    requested_branch = request.input.options.branch
+    commit_sha: str | None = None
+    resolved_branch: str | None = requested_branch
+    cache_key: str | None = None
     temp_dir: tempfile.TemporaryDirectory[str] | None = None
+
     try:
         path = url_to_local_path(repo_url)
         if path is None:
+            owner, repo, url_branch = parse_github_url(repo_url)
+            resolved_branch = requested_branch or url_branch
+            commit_sha = resolve_commit_sha(repo_url, branch=resolved_branch)
+            normalized_repo = f"https://github.com/{owner}/{repo}"
+            cache_key = ResultCache.build_key(
+                normalized_repo,
+                resolved_branch,
+                commit_sha,
+                request.input.target.value,
+                request.input.options.model_dump(),
+            )
+            if commit_sha:
+                cached_payload = result_cache.get(cache_key)
+                if cached_payload is not None:
+                    return RunResponse(
+                        **{
+                            **cached_payload,
+                            "run_id": request.run_id,
+                            "report": {**cached_payload["report"], "cached": True},
+                        }
+                    )
+
             temp_dir = tempfile.TemporaryDirectory(prefix="pipelineforge-")
             path = Path(temp_dir.name) / "repository"
             max_repo_mb = env_int("PIPELINEFORGE_MAX_REPO_MB", 50, minimum=1, maximum=250)
-            fetch_github_repository(repo_url, path, max_mb=max_repo_mb)
+            fetch_github_repository(
+                repo_url,
+                path,
+                branch=resolved_branch,
+                max_mb=max_repo_mb,
+            )
 
         analysis = analyze_repository_detailed(path)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RepositoryEmptyError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RepositoryNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RepositoryFetchError as exc:
@@ -180,7 +228,7 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
 
     outcome = synthesize_and_gate(analysis, request.input.target, request.input.options)
     status = "needs_human_review" if outcome.needs_human_review else "generated"
-    return RunResponse(
+    response = RunResponse(
         run_id=request.run_id,
         status=status,
         confidence=outcome.confidence,
@@ -189,11 +237,20 @@ def run(request: RunRequest, http_request: Request) -> RunResponse:
         artifacts={"pipeline_yaml": outcome.pipeline_yaml, "detected": analysis.detected},
         report={
             "schema_valid": outcome.validation.valid,
+            "validator_engine": outcome.validation.validator_engine,
+            "warnings": outcome.validation.warnings,
             "repairs_needed": 0,
             "stages": outcome.stages,
             "assumptions": outcome.assumptions,
+            "explanations": outcome.explanations,
+            "commit_sha": commit_sha,
+            "branch": resolved_branch,
+            "cached": False,
         },
     )
+    if cache_key and commit_sha:
+        result_cache.set(cache_key, response.model_dump(mode="json"))
+    return response
 
 
 def url_to_local_path(repo_url: str) -> Path | None:

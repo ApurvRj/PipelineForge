@@ -53,6 +53,19 @@
                 <input id="repo-url" name="repo_url" type="text" placeholder="https://github.com/owner/repo" required />
               </div>
 
+              <div class="sample-repos" aria-label="Sample repositories">
+                <span class="sample-label">TRY:</span>
+                <button type="button" class="sample-chip" data-repo="https://github.com/ApurvRj/migratemate">migratemate</button>
+                <button type="button" class="sample-chip" data-repo="https://github.com/tiangolo/fastapi">fastapi</button>
+                <button type="button" class="sample-chip" data-repo="https://github.com/vitejs/vite">vite</button>
+                <button type="button" class="sample-chip" data-repo="https://github.com/spring-projects/spring-petclinic">spring-petclinic</button>
+              </div>
+
+              <label for="branch-name">Branch <small class="opt-label">(optional)</small></label>
+              <div class="text-input branch-input">
+                <input id="branch-name" name="branch" type="text" placeholder="Default branch (HEAD)" maxlength="128" />
+              </div>
+
               <label>Pipeline target</label>
               <div class="target-grid" role="radiogroup" aria-label="Pipeline target">
                 <label class="target-card selected">
@@ -64,16 +77,30 @@
                 <label class="target-card">
                   <input type="radio" name="target" value="harness" />
                   <span class="target-symbol harness">H</span>
-                  <span><strong>Harness</strong><small>Beta support</small></span>
+                  <span><strong>Harness</strong><small>Experimental</small></span>
                   <i></i>
                 </label>
               </div>
 
-              <label class="toggle-row" for="include-deploy">
-                <span><strong>Include deploy stage</strong><small>Add environment deployment steps</small></span>
-                <input id="include-deploy" type="checkbox" />
-                <i></i>
-              </label>
+              <div class="toggles-group">
+                <label class="toggle-row compact" for="include-lint">
+                  <span><strong>Include lint stage</strong><small>Use detected linter or lint script</small></span>
+                  <input id="include-lint" type="checkbox" />
+                  <i></i>
+                </label>
+
+                <label class="toggle-row compact" for="include-security">
+                  <span><strong>Include security stage</strong><small>gitleaks + dependency audit</small></span>
+                  <input id="include-security" type="checkbox" />
+                  <i></i>
+                </label>
+
+                <label class="toggle-row compact" for="include-deploy">
+                  <span><strong>Include deploy template</strong><small>Placeholder secrets, flagged for review</small></span>
+                  <input id="include-deploy" type="checkbox" />
+                  <i></i>
+                </label>
+              </div>
 
               <div id="environment-group" hidden>
                 <label for="environment-name">Deploy environment</label>
@@ -92,7 +119,10 @@
             <div class="panel-title result-title">
               <span>02</span>
               <div><small>Output</small><h2 id="result-title">Generation result</h2></div>
-              <b id="status-badge" class="status-badge idle">Waiting</b>
+              <div class="result-meta-badges">
+                <span id="meta-chip" class="meta-chip" hidden></span>
+                <b id="status-badge" class="status-badge idle">Waiting</b>
+              </div>
             </div>
 
             <div id="empty-state" class="empty-state">
@@ -100,27 +130,38 @@
                 <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg>
               </div>
               <h3>No pipeline generated yet</h3>
-              <p>Select a repository and target to begin analysis.</p>
+              <p>Select a sample repository or paste a GitHub URL to begin analysis.</p>
+            </div>
+
+            <div id="loading-state" class="loading-state" hidden aria-live="polite">
+              <div class="progress-rail">
+                <div class="progress-step active" data-step="0"><span>01</span><strong>Fetching repository</strong><small>Downloading HTTPS tarball</small></div>
+                <div class="progress-step" data-step="1"><span>02</span><strong>Analyzing manifests</strong><small>Detecting stack, versions &amp; risks</small></div>
+                <div class="progress-step" data-step="2"><span>03</span><strong>Generating YAML</strong><small>Grounding commands in repo facts</small></div>
+                <div class="progress-step" data-step="3"><span>04</span><strong>Validating &amp; scanning</strong><small>Schema, semantic rules &amp; secrets</small></div>
+              </div>
             </div>
 
             <div id="result-content" class="result-content" hidden>
               <div class="metrics">
                 <article><span>Confidence</span><strong id="confidence">—</strong></article>
                 <article><span>Stages</span><strong id="stage-count">—</strong></article>
-                <article><span>Repairs</span><strong id="repairs">—</strong></article>
+                <article><span>Validator</span><strong id="validator-engine" class="metric-sm">—</strong></article>
               </div>
 
               <div id="review-box" class="review-box" hidden>
-                <strong>⚠ Human review recommended</strong>
+                <strong>⚠ Assumptions &amp; human review notes</strong>
                 <ul id="review-reasons"></ul>
               </div>
 
               <div class="detected-grid">
-                <article><span>Language</span><strong id="detected-language">—</strong></article>
-                <article><span>Build tool</span><strong id="detected-build">—</strong></article>
-                <article><span>Tests</span><strong id="detected-tests">—</strong></article>
-                <article><span>Docker</span><strong id="detected-docker">—</strong></article>
+                <article><span>Language</span><strong id="detected-language">—</strong><small id="evidence-language"></small></article>
+                <article><span>Build tool</span><strong id="detected-build">—</strong><small id="evidence-build"></small></article>
+                <article><span>Tests</span><strong id="detected-tests">—</strong><small id="evidence-tests"></small></article>
+                <article><span>Docker</span><strong id="detected-docker">—</strong><small id="evidence-docker"></small></article>
               </div>
+
+              <div id="extra-flags" class="extra-flags" hidden></div>
 
               <div class="code-block">
                 <div class="code-header">
@@ -131,8 +172,8 @@
                       <button type="button" class="view-tab" data-view="original" role="tab">Original</button>
                       <button type="button" class="view-tab" data-view="diff" role="tab">Diff</button>
                     </div>
-                    <button id="revert-button" type="button" disabled>Revert</button>
-                    <button id="download-button" type="button">Save</button>
+                    <button id="revert-button" type="button" disabled title="Restore the untouched generated pipeline">Reset to generated</button>
+                    <button id="download-button" type="button" title="Download pipeline.yaml">Save</button>
                     <button id="copy-button" type="button">Copy</button>
                   </div>
                 </div>
@@ -143,6 +184,14 @@
                 <textarea id="yaml-editor" class="yaml-editor" spellcheck="false" aria-label="Editable pipeline YAML"></textarea>
                 <pre id="yaml-original-view" class="yaml-readonly" hidden><code id="yaml-original-code"></code></pre>
                 <div id="yaml-diff-view" class="yaml-diff" hidden></div>
+              </div>
+
+              <div id="explanations-panel" class="explanations-panel" hidden>
+                <div class="explanations-head">
+                  <strong>Why each choice was made</strong>
+                  <span>Grounded in detected repository evidence</span>
+                </div>
+                <ul id="explanations-list"></ul>
               </div>
             </div>
           </section>

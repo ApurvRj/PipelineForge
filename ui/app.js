@@ -1,13 +1,23 @@
 const form = document.querySelector("#run-form");
+const repoUrlInput = document.querySelector("#repo-url");
+const branchInput = document.querySelector("#branch-name");
 const generateButton = document.querySelector("#generate-button");
 const emptyState = document.querySelector("#empty-state");
+const loadingState = document.querySelector("#loading-state");
 const resultContent = document.querySelector("#result-content");
 const statusBadge = document.querySelector("#status-badge");
+const metaChip = document.querySelector("#meta-chip");
 const reviewBox = document.querySelector("#review-box");
+const extraFlags = document.querySelector("#extra-flags");
+const explanationsPanel = document.querySelector("#explanations-panel");
+const explanationsList = document.querySelector("#explanations-list");
 const copyButton = document.querySelector("#copy-button");
 const downloadButton = document.querySelector("#download-button");
 const revertButton = document.querySelector("#revert-button");
 const toast = document.querySelector("#toast");
+
+const includeLintInput = document.querySelector("#include-lint");
+const includeSecurityInput = document.querySelector("#include-security");
 const includeDeployInput = document.querySelector("#include-deploy");
 const environmentGroup = document.querySelector("#environment-group");
 const environmentInput = document.querySelector("#environment-name");
@@ -22,6 +32,7 @@ const validationBar = document.querySelector("#validation-bar");
 const validationStatus = document.querySelector("#validation-status");
 const validationDetail = document.querySelector("#validation-detail");
 const viewTabs = document.querySelectorAll(".view-tab");
+const progressSteps = document.querySelectorAll(".progress-step");
 
 // Protected baseline snapshot + live editable draft copy.
 const state = {
@@ -32,16 +43,50 @@ const state = {
   hasResult: false,
   validateTimer: null,
   validateRequestId: 0,
+  progressTimer: null,
 };
 
 function isDirty() {
   return state.hasResult && state.draftYaml !== state.originalYaml;
 }
 
+function startProgressSteps() {
+  let idx = 0;
+  progressSteps.forEach((step, i) => {
+    step.classList.toggle("active", i === 0);
+    step.classList.remove("done");
+  });
+  window.clearInterval(state.progressTimer);
+  state.progressTimer = window.setInterval(() => {
+    if (idx < progressSteps.length - 1) {
+      progressSteps[idx].classList.remove("active");
+      progressSteps[idx].classList.add("done");
+      idx += 1;
+      progressSteps[idx].classList.add("active");
+    }
+  }, 650);
+}
+
+function stopProgressSteps() {
+  window.clearInterval(state.progressTimer);
+  progressSteps.forEach((step) => {
+    step.classList.remove("active");
+    step.classList.add("done");
+  });
+}
+
 document.querySelectorAll(".target-card").forEach((card) => {
   card.addEventListener("click", () => {
     document.querySelectorAll(".target-card").forEach((item) => item.classList.remove("selected"));
     card.classList.add("selected");
+  });
+});
+
+document.querySelectorAll(".sample-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    repoUrlInput.value = chip.dataset.repo;
+    branchInput.value = "";
+    form.requestSubmit();
   });
 });
 
@@ -66,8 +111,11 @@ form.addEventListener("submit", async (event) => {
     if (!proceed) return;
   }
 
-  const repoUrl = document.querySelector("#repo-url").value.trim();
+  const repoUrl = repoUrlInput.value.trim();
+  const branch = branchInput.value.trim() || null;
   const target = document.querySelector('input[name="target"]:checked').value;
+  const includeLint = includeLintInput.checked;
+  const includeSecurity = includeSecurityInput.checked;
   const includeDeploy = includeDeployInput.checked;
   const environment = includeDeploy ? environmentInput.value.trim() || null : null;
 
@@ -80,6 +128,11 @@ form.addEventListener("submit", async (event) => {
   generateButton.querySelector("span").textContent = "Analyzing repository...";
   statusBadge.className = "status-badge idle";
   statusBadge.textContent = "Running";
+  metaChip.hidden = true;
+  emptyState.hidden = true;
+  resultContent.hidden = true;
+  loadingState.hidden = false;
+  startProgressSteps();
 
   try {
     const response = await fetch("/run", {
@@ -90,8 +143,11 @@ form.addEventListener("submit", async (event) => {
           repo_url: repoUrl,
           target,
           options: {
+            include_lint: includeLint,
+            include_security: includeSecurity,
             include_deploy: includeDeploy,
             environment,
+            branch,
           },
         },
       }),
@@ -102,27 +158,79 @@ form.addEventListener("submit", async (event) => {
       throw new Error(body.detail || "Unable to generate the pipeline");
     }
 
+    stopProgressSteps();
     renderResult(body, target);
   } catch (error) {
+    stopProgressSteps();
     renderError(error.message);
   } finally {
+    loadingState.hidden = true;
     generateButton.disabled = false;
     generateButton.querySelector("span").textContent = "Generate pipeline";
   }
 });
 
+function formatEngineLabel(engine) {
+  if (engine === "actionlint") return "actionlint";
+  if (engine === "harness-schema") return "Harness schema";
+  return "Semantic+schema";
+}
+
 function renderResult(body, target) {
   const detected = body.artifacts.detected;
+  const report = body.report;
+  const ev = detected.evidence || {};
+  const versions = detected.versions || {};
+
   emptyState.hidden = true;
   resultContent.hidden = false;
 
   document.querySelector("#confidence").textContent = `${Math.round(body.confidence * 100)}%`;
-  document.querySelector("#stage-count").textContent = body.report.stages.length;
-  document.querySelector("#repairs").textContent = body.report.repairs_needed;
-  document.querySelector("#detected-language").textContent = detected.language || "Unknown";
+  document.querySelector("#stage-count").textContent = report.stages.length;
+  document.querySelector("#validator-engine").textContent = formatEngineLabel(report.validator_engine);
+
+  if (report.commit_sha || report.cached) {
+    const parts = [];
+    if (report.branch) parts.push(report.branch);
+    if (report.commit_sha) parts.push(report.commit_sha.slice(0, 7));
+    if (report.cached) parts.push("cached");
+    metaChip.textContent = parts.join(" · ");
+    metaChip.hidden = false;
+  } else {
+    metaChip.hidden = true;
+  }
+
+  const langLabel = detected.language
+    ? `${detected.language}${versions.python ? ` ${versions.python}` : versions.node ? ` (Node ${versions.node})` : versions.java ? ` ${versions.java}` : ""}`
+    : "Unknown";
+  document.querySelector("#detected-language").textContent = langLabel;
+  document.querySelector("#evidence-language").textContent = ev.version || ev.language || "not detected";
+
   document.querySelector("#detected-build").textContent = detected.build_tool || "Unknown";
+  document.querySelector("#evidence-build").textContent = detected.lockfile
+    ? `lockfile: ${detected.lockfile}`
+    : ev.build_tool || "no manifest";
+
   document.querySelector("#detected-tests").textContent = detected.test_framework || "None";
+  document.querySelector("#evidence-tests").textContent = ev.test_framework || "not detected";
+
   document.querySelector("#detected-docker").textContent = detected.dockerfile ? "Yes" : "No";
+  document.querySelector("#evidence-docker").textContent = ev.dockerfile || "no root Dockerfile";
+
+  // Extra architectural flags (monorepo, multi-language, missing lockfile)
+  const flags = [];
+  if (detected.monorepo) flags.push(`MONOREPO (${(detected.services || []).length} services)`);
+  if ((detected.languages || []).length > 1) flags.push(`MULTI-LANG: ${detected.languages.join(", ")}`);
+  if (detected.language === "javascript" && !detected.lockfile) flags.push("NO LOCKFILE");
+  if (detected.linter) flags.push(`LINTER: ${detected.linter}`);
+  extraFlags.replaceChildren();
+  flags.forEach((text) => {
+    const chip = document.createElement("span");
+    chip.className = "flag-chip";
+    chip.textContent = text;
+    extraFlags.appendChild(chip);
+  });
+  extraFlags.hidden = flags.length === 0;
 
   // Lock immutable original snapshot and initialize live draft copy from it.
   const yamlText = body.artifacts.pipeline_yaml || "";
@@ -137,8 +245,14 @@ function renderResult(body, target) {
   setActiveView("edit");
   syncBranchState();
 
-  if (body.report.schema_valid) {
-    setValidationBar("valid", "Schema valid", "Original snapshot is safely backed up. Edit freely.");
+  if (report.schema_valid) {
+    const engineLabel =
+      report.validator_engine === "actionlint"
+        ? "actionlint passed"
+        : report.validator_engine === "harness-schema"
+          ? "Harness schema valid (experimental)"
+          : "Semantic + schema valid (actionlint not installed)";
+    setValidationBar("valid", engineLabel, "Original snapshot saved. Edit freely.");
   } else {
     setValidationBar("invalid", "Validation issues", "Review the warnings above or edit the YAML below.");
   }
@@ -151,7 +265,7 @@ function renderResult(body, target) {
     statusBadge.textContent = "Generated";
   }
 
-  const reasons = body.review_reasons || [];
+  const reasons = body.review_reasons || report.assumptions || [];
   const reasonList = document.querySelector("#review-reasons");
   reasonList.replaceChildren();
   reasons.forEach((reason) => {
@@ -160,6 +274,30 @@ function renderResult(body, target) {
     reasonList.appendChild(item);
   });
   reviewBox.hidden = reasons.length === 0;
+
+  const explanations = report.explanations || [];
+  explanationsList.replaceChildren();
+  explanations.forEach((exp) => {
+    const li = document.createElement("li");
+    const stageSpan = document.createElement("span");
+    stageSpan.className = "exp-stage";
+    stageSpan.textContent = exp.stage;
+    const bodyDiv = document.createElement("div");
+    bodyDiv.className = "exp-body";
+    const choiceEl = document.createElement("strong");
+    choiceEl.textContent = exp.choice;
+    const reasonEl = document.createElement("span");
+    reasonEl.textContent = exp.reason;
+    bodyDiv.append(choiceEl, reasonEl);
+    if (exp.evidence) {
+      const evEl = document.createElement("small");
+      evEl.textContent = `Source: ${exp.evidence}`;
+      bodyDiv.appendChild(evEl);
+    }
+    li.append(stageSpan, bodyDiv);
+    explanationsList.appendChild(li);
+  });
+  explanationsPanel.hidden = explanations.length === 0;
 }
 
 function renderError(message) {
@@ -179,7 +317,6 @@ yamlEditor.addEventListener("input", () => {
   scheduleValidation();
 });
 
-// Insert two spaces when pressing Tab inside the YAML editor.
 yamlEditor.addEventListener("keydown", (event) => {
   if (event.key !== "Tab") return;
   event.preventDefault();
@@ -231,20 +368,19 @@ function syncBranchState() {
   }
 }
 
-// Single-click revert back to the safe original snapshot.
 revertButton.addEventListener("click", () => {
   if (!isDirty()) return;
   state.draftYaml = state.originalYaml;
   yamlEditor.value = state.originalYaml;
   setActiveView("edit");
   syncBranchState();
-  showToast("Reverted to original pipeline");
+  showToast("Reset to generated pipeline");
   validateDraftNow();
 });
 
 function scheduleValidation() {
   window.clearTimeout(state.validateTimer);
-  setValidationBar("pending", "Validating...", "Checking YAML schema and secrets");
+  setValidationBar("pending", "Validating...", "Checking syntax, semantic rules, and secrets");
   state.validateTimer = window.setTimeout(validateDraftNow, 350);
 }
 
@@ -268,9 +404,17 @@ async function validateDraftNow() {
     }
 
     if (body.valid) {
-      const engine = body.used_actionlint ? "actionlint + schema" : "schema + secret scan";
-      const suffix = isDirty() ? " (draft)" : " (original)";
-      setValidationBar("valid", "Valid YAML", `Passed ${engine}${suffix}`);
+      const engine = body.used_actionlint
+        ? "actionlint + schema"
+        : body.validator_engine === "harness-schema"
+          ? "Harness schema"
+          : "semantic + schema";
+      const warnings = body.warnings || [];
+      if (warnings.length > 0) {
+        setValidationBar("pending", `Valid (${warnings.length} warning)`, warnings[0]);
+      } else {
+        setValidationBar("valid", "Valid YAML", `Passed ${engine}${isDirty() ? " (draft)" : " (original)"}`);
+      }
     } else {
       const summary = (body.errors || []).slice(0, 2).join(" • ") || "Invalid pipeline YAML";
       setValidationBar("invalid", "Needs fix", summary);
@@ -287,7 +431,6 @@ function setValidationBar(kind, statusText, detailText) {
   validationDetail.textContent = detailText;
 }
 
-// Compute and safely render a line-by-line diff (no innerHTML).
 function renderDiff(originalText, draftText) {
   yamlDiffView.replaceChildren();
   if (originalText === draftText) {
