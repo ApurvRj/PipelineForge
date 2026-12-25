@@ -44,6 +44,10 @@ _MANIFEST_TECH: tuple[tuple[str, str], ...] = (
     ("pom.xml", "Java / Maven"),
     ("build.gradle", "Java / Gradle"),
     ("build.gradle.kts", "Kotlin / Gradle"),
+    ("schema.prisma", "Prisma"),
+    ("next.config.ts", "Next.js"),
+    ("next.config.mjs", "Next.js"),
+    ("next.config.js", "Next.js"),
     ("Dockerfile", "Docker"),
     ("docker-compose.yml", "Compose"),
     ("docker-compose.yaml", "Compose"),
@@ -135,19 +139,34 @@ def fetch_repo_tree(repo_url: str, branch: str | None = None) -> dict[str, Any]:
 def _classify_folder(name: str) -> tuple[str, str, int]:
     """Map a folder name to `(kind, role_label, architectural_tier)`."""
     low = name.lower()
-    if low in ("app", "apps", "web", "frontend", "client", "ui", "mobile", "site", "desktop", "extension"):
+    if low.startswith(("stitch_", "figma_", "mockup")):
+        return "artifact", "Design mockups", 4
+    if low in ("app", "apps", "web", "frontend", "client", "ui", "mobile", "site", "desktop", "extension", "src", "public"):
         return "trigger", "Client / App", 0
     if low in ("gateway", "proxy", "edge", "api", "ingress", "router"):
         return "gate", "API / Gateway", 1
-    if low in ("services", "service", "backend", "server", "servers", "controllers", "agent", "agents", "runtime", "engine", "core", "workers"):
+    if low in (
+        "services", "service", "backend", "server", "servers", "controllers",
+        "agent", "agents", "runtime", "engine", "core", "workers",
+        "recommender", "serving", "inference", "ml", "pipeline", "pipelines", "scheduler", "jobs", "orchestrator",
+    ):
         return "job", "Service / Runtime", 2
-    if low in ("sdk", "packages", "package", "lib", "libs", "shared", "common", "modules", "pkg", "internal", "cmd", "market", "plugins"):
+    if low in (
+        "sdk", "packages", "package", "lib", "libs", "shared", "common", "modules",
+        "pkg", "internal", "cmd", "market", "plugins", "features", "components", "utils", "types",
+    ):
         return "step", "SDK / Packages", 3
-    if low in ("db", "database", "data", "storage", "models", "migrations", "sql", "schema"):
+    if low in (
+        "db", "database", "data", "storage", "models", "migrations", "sql", "schema",
+        "prisma", "supabase", "drizzle", "redis", "mongo", "postgres", "vectordb",
+    ):
         return "registry", "Data / Storage", 3
     if low in ("infra", "infrastructure", "deploy", "k8s", "kubernetes", "helm", "terraform", "docker", "ops", ".github"):
         return "environment", "Infra / CI", 4
-    if low in ("tooling", "tools", "scripts", "cli", "bin", "hack", "build", "examples", "docs", "test", "tests"):
+    if low in (
+        "tooling", "tools", "scripts", "cli", "bin", "hack", "build", "examples",
+        "docs", "test", "tests", "eval", "evals", "benchmarks", "notebooks", "design",
+    ):
         return "artifact", "Tooling / Docs", 4
     return "step", "Module", 2
 
@@ -258,7 +277,10 @@ def build_deterministic_repo_graph(tree_info: dict[str, Any]) -> dict[str, Any]:
                 "file_count": len(files),
                 "sample_files": sample,
                 "description": f"{role} component containing {len(files)} file(s). Detected: {tech}.",
-                "is_artifact": kind in ("artifact", "environment") and folder in ("docs", "examples", "site", "tooling", ".github/workflows"),
+                "is_artifact": kind in ("artifact", "environment") and (
+                    folder in ("docs", "examples", "site", "tooling", "eval", "evals", ".github/workflows")
+                    or folder.lower().startswith(("stitch_", "figma_", "mockup"))
+                ),
                 "tier": actual_tier,
             }
         )
@@ -368,17 +390,21 @@ def build_deterministic_repo_graph(tree_info: dict[str, Any]) -> dict[str, Any]:
 
 def _priority_score(folder: str) -> int:
     low = folder.lower()
-    if low in ("app", "apps", "web", "frontend", "client", "ui", "mobile"):
+    if low.startswith(("stitch_", "figma_", "mockup")):
+        return 15
+    if low in ("app", "apps", "web", "frontend", "client", "ui", "mobile", "src"):
         return 100
-    if low in ("services", "backend", "server", "runtime", "controllers", "agent", "api", "core"):
+    if low in ("services", "backend", "server", "runtime", "controllers", "agent", "api", "core", "recommender", "serving", "inference"):
         return 90
-    if low in ("sdk", "packages", "pkg", "lib", "internal", "market"):
+    if low in ("prisma", "supabase", "db", "database", "models", "data", "storage"):
+        return 85
+    if low in ("sdk", "packages", "pkg", "lib", "internal", "market", "features"):
         return 80
     if low in ("infra", "deploy", "k8s", ".github/workflows"):
         return 70
-    if low in ("tooling", "tools", "cli", "scripts", "site"):
+    if low in ("tooling", "tools", "cli", "scripts", "site", "eval", "evals"):
         return 60
-    if low in ("examples", "docs"):
+    if low in ("examples", "docs", "public"):
         return 30
     return 50
 

@@ -97,3 +97,39 @@ def test_repo_flow_endpoint_rejects_bad_url_and_ui_has_button() -> None:
     assert page.status_code == 200
     assert 'id="form-view-flow-button"' in page.text
     assert 'id="flow-modal"' in page.text
+
+
+def test_modern_ml_and_data_folder_classification() -> None:
+    tree = {
+        "owner": "ApurvRj",
+        "repo": "sutra-atelier",
+        "branch": "main",
+        "commit_sha": "1234567",
+        "description": "",
+        "primary_language": "TypeScript",
+        "size_kb": 1000,
+        "truncated": False,
+        "total_entries": 8,
+        "entries": [
+            {"path": "src/app/page.tsx", "type": "blob"},
+            {"path": "recommender/Dockerfile", "type": "blob"},
+            {"path": "serving/main.py", "type": "blob"},
+            {"path": "prisma/schema.prisma", "type": "blob"},
+            {"path": "supabase/config.toml", "type": "blob"},
+            {"path": "features/embeddings.py", "type": "blob"},
+            {"path": "eval/run.py", "type": "blob"},
+            {"path": "stitch_boutique/home.html", "type": "blob"},
+        ],
+    }
+    graph = repo_diagram.build_deterministic_repo_graph(tree)
+    by_label = {n["label"]: n for n in graph["nodes"]}
+    assert by_label["src"]["kind"] == "trigger"
+    assert by_label["recommender"]["kind"] == "job"
+    assert by_label["serving"]["kind"] == "job"
+    assert by_label["prisma"]["kind"] == "registry"
+    assert "Prisma" in by_label["prisma"]["tech"]
+    assert by_label["supabase"]["kind"] == "registry"
+    assert by_label["features"]["kind"] == "step"
+    assert by_label["eval"]["kind"] == "artifact"
+    assert by_label["stitch_boutique"]["kind"] == "artifact"
+    assert by_label["stitch_boutique"]["is_artifact"] is True
