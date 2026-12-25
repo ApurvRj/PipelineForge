@@ -178,9 +178,8 @@
                       <button type="button" class="view-tab active" data-view="edit" role="tab">Edit</button>
                       <button type="button" class="view-tab" data-view="original" role="tab">Original</button>
                       <button type="button" class="view-tab" data-view="diff" role="tab">Diff</button>
-                      <button type="button" class="view-tab" data-view="design" role="tab">Pipeline flow</button>
                     </div>
-                    <button id="view-pipeline-flow-button" class="flow-open-button" type="button" title="Open interactive CI/CD pipeline flow popup">Expand flow</button>
+                    <button id="view-pipeline-flow-button" class="flow-open-button" type="button" title="Open interactive CI/CD pipeline flow popup">Pipeline flow</button>
                     <button id="revert-button" type="button" disabled title="Restore the untouched generated pipeline">Reset to generated</button>
                     <button id="download-button" type="button" title="Download pipeline.yaml">Save</button>
                     <button id="copy-button" type="button">Copy</button>
@@ -193,17 +192,6 @@
                 <textarea id="yaml-editor" class="yaml-editor" spellcheck="false" aria-label="Editable pipeline YAML"></textarea>
                 <pre id="yaml-original-view" class="yaml-readonly" hidden><code id="yaml-original-code"></code></pre>
                 <div id="yaml-diff-view" class="yaml-diff" hidden></div>
-                <div id="yaml-design-view" class="yaml-design" hidden>
-                  <div class="flow-toolbar">
-                    <label class="flow-toggle"><input id="inline-hide-artifacts" type="checkbox" /> Hide artifacts</label>
-                    <div class="flow-toolbar-actions">
-                      <button id="inline-export-svg" type="button">Export SVG</button>
-                      <button id="inline-export-png" type="button">Export PNG</button>
-                    </div>
-                  </div>
-                  <div id="inline-flow-canvas" class="flow-canvas"></div>
-                  <div id="inline-flow-inspector" class="flow-inspector" hidden></div>
-                </div>
               </div>
 
               <div id="explanations-panel" class="explanations-panel" hidden>

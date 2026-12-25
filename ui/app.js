@@ -27,12 +27,6 @@ const yamlEditor = document.querySelector("#yaml-editor");
 const yamlOriginalView = document.querySelector("#yaml-original-view");
 const yamlOriginalCode = document.querySelector("#yaml-original-code");
 const yamlDiffView = document.querySelector("#yaml-diff-view");
-const yamlDesignView = document.querySelector("#yaml-design-view");
-const inlineFlowCanvas = document.querySelector("#inline-flow-canvas");
-const inlineFlowInspector = document.querySelector("#inline-flow-inspector");
-const inlineHideArtifacts = document.querySelector("#inline-hide-artifacts");
-const inlineExportSvg = document.querySelector("#inline-export-svg");
-const inlineExportPng = document.querySelector("#inline-export-png");
 
 const formViewFlowButton = document.querySelector("#form-view-flow-button");
 const viewPipelineFlowButton = document.querySelector("#view-pipeline-flow-button");
@@ -405,12 +399,9 @@ function setActiveView(view) {
   yamlEditor.hidden = view !== "edit";
   yamlOriginalView.hidden = view !== "original";
   yamlDiffView.hidden = view !== "diff";
-  yamlDesignView.hidden = view !== "design";
 
   if (view === "diff") {
     renderDiff(state.originalYaml, state.draftYaml);
-  } else if (view === "design") {
-    refreshFlowGraph();
   }
 }
 
@@ -444,7 +435,7 @@ function scheduleValidation() {
   setValidationBar("pending", "Validating...", "Checking syntax, semantic rules, and secrets");
   state.validateTimer = window.setTimeout(() => {
     validateDraftNow();
-    if (state.activeView === "design" || !pipelineFlowModal.hidden) {
+    if (!pipelineFlowModal.hidden) {
       refreshFlowGraph();
     } else {
       state.flowGraph = null;
@@ -744,9 +735,6 @@ function drawFlowInto(canvasEl, inspectorEl) {
 }
 
 function drawAllVisibleFlows() {
-  if (!yamlDesignView.hidden) {
-    drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
-  }
   if (!pipelineFlowModal.hidden) {
     drawFlowInto(pipelineModalCanvas, pipelineModalInspector);
   }
@@ -869,18 +857,12 @@ async function refreshFlowGraph() {
         if (hit) state.selectedNodeId = hit.id;
       }
     }
-    if (!yamlDesignView.hidden) {
-      drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
-    }
     if (!pipelineFlowModal.hidden) {
       drawFlowInto(pipelineModalCanvas, pipelineModalInspector);
     }
   } catch {
     if (reqId !== state.flowRequestId) return;
     state.flowGraph = { ok: false, error: "Could not reach /parse-flow endpoint." };
-    if (!yamlDesignView.hidden) {
-      drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
-    }
     if (!pipelineFlowModal.hidden) {
       drawFlowInto(pipelineModalCanvas, pipelineModalInspector);
     }
@@ -976,14 +958,9 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-[inlineHideArtifacts, pipelineModalHideArtifacts].forEach((checkbox) => {
-  checkbox.addEventListener("change", () => {
-    state.hideArtifacts = checkbox.checked;
-    inlineHideArtifacts.checked = state.hideArtifacts;
-    pipelineModalHideArtifacts.checked = state.hideArtifacts;
-    if (!yamlDesignView.hidden) drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
-    if (!pipelineFlowModal.hidden) drawFlowInto(pipelineModalCanvas, pipelineModalInspector);
-  });
+pipelineModalHideArtifacts.addEventListener("change", () => {
+  state.hideArtifacts = pipelineModalHideArtifacts.checked;
+  if (!pipelineFlowModal.hidden) drawFlowInto(pipelineModalCanvas, pipelineModalInspector);
 });
 
 modalHideArtifacts.addEventListener("change", () => {
@@ -991,17 +968,11 @@ modalHideArtifacts.addEventListener("change", () => {
   if (!flowModal.hidden) drawRepoFlowModal();
 });
 
-inlineExportSvg.addEventListener("click", () => {
-  window.PipelineFlow.exportSvg(inlineFlowCanvas.querySelector("svg"), "pipeline-flow.svg");
-});
 pipelineModalExportSvg.addEventListener("click", () => {
   window.PipelineFlow.exportSvg(pipelineModalCanvas.querySelector("svg"), "pipeline-flow.svg");
 });
 modalExportSvg.addEventListener("click", () => {
   window.PipelineFlow.exportSvg(modalFlowCanvas.querySelector("svg"), "git-repo-flow.svg");
-});
-inlineExportPng.addEventListener("click", () => {
-  window.PipelineFlow.exportPng(inlineFlowCanvas.querySelector("svg"), "pipeline-flow.png");
 });
 pipelineModalExportPng.addEventListener("click", () => {
   window.PipelineFlow.exportPng(pipelineModalCanvas.querySelector("svg"), "pipeline-flow.png");
