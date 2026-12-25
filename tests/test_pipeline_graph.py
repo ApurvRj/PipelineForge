@@ -266,7 +266,9 @@ def test_parse_flow_api_and_ui_controls() -> None:
     page = client.get("/")
     assert page.status_code == 200
     assert 'data-view="design"' in page.text
-    assert 'id="view-flow-button"' in page.text
+    assert 'id="view-pipeline-flow-button"' in page.text
+    assert 'id="pipeline-flow-modal"' in page.text
+    assert 'id="form-view-flow-button"' in page.text
     assert 'id="flow-modal"' in page.text
     assert "/static/flow.js" in page.text
 
