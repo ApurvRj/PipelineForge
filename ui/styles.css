@@ -85,6 +85,38 @@ button,input,textarea{font:inherit}
 .yaml-editor,.yaml-readonly,.yaml-diff{width:100%;height:300px;overflow:auto;margin:0;border:0;padding:14px 16px;color:#cdd9d2;background:var(--recessed);font:400 10.5px/1.65 "JetBrains Mono",monospace}.yaml-editor{display:block;resize:vertical;min-height:220px;max-height:560px;outline:none;tab-size:2}.yaml-editor:focus{box-shadow:inset 0 0 0 1px var(--primary)}.yaml-diff{padding:8px 0}.diff-line{display:flex;gap:10px;padding:1px 14px;white-space:pre}.diff-marker{width:10px}.diff-line.add{color:#b8efd0;background:rgba(74,168,120,.18)}.diff-line.del{color:#f4b7b3;background:rgba(196,86,80,.2)}.diff-line.ctx{color:#8fa097}.diff-empty{padding:24px;text-align:center;color:var(--muted)}
 .toast{position:fixed;right:24px;bottom:24px;z-index:20;transform:translateY(20px);border:1px solid var(--structural);padding:11px 14px;color:var(--text);background:var(--elevated);opacity:0;pointer-events:none;font-size:11px;transition:.2s}.toast.show{transform:translateY(0);opacity:1}
 
+/* Pipeline flow — Design tab & Popup Modal */
+.code-header .flow-open-button{border-color:#1e4d57;color:var(--primary);background:rgba(56,232,255,.06)}.code-header .flow-open-button:hover{border-color:var(--primary);background:rgba(56,232,255,.14)}
+.yaml-design{background:var(--recessed);border-top:0}
+.flow-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface)}
+.flow-toggle{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:500 9.5px "JetBrains Mono",monospace;cursor:pointer}
+.flow-toggle input{accent-color:var(--primary)}
+.flow-toolbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.flow-toolbar-actions button{height:26px;padding:0 9px;border:1px solid var(--structural);background:var(--recessed);color:var(--text);font:500 9px "JetBrains Mono",monospace;cursor:pointer}
+.flow-toolbar-actions button:hover{border-color:var(--primary);color:var(--primary)}
+.flow-canvas{overflow:auto;min-height:240px;max-height:360px;background:#07090d;padding:6px}
+.pf-flow-svg{display:block;min-width:100%;height:auto}
+.flow-error{padding:28px 18px;text-align:center;color:var(--error);font:500 10.5px "JetBrains Mono",monospace}
+.flow-inspector{border-top:1px solid var(--structural);background:#0c1118;padding:10px 14px;display:grid;gap:6px}
+.flow-inspector-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.flow-inspector-head strong{font:600 11.5px "Space Grotesk",sans-serif;color:var(--text)}
+.flow-inspector-head small{color:var(--primary);font:500 9px "JetBrains Mono",monospace}
+.flow-inspector-fact{color:#9ad1b4;font:500 9.5px "JetBrains Mono",monospace}
+.flow-inspector-warn{color:var(--warning);font:500 9.5px "JetBrains Mono",monospace}
+.flow-inspector pre{margin:0;padding:8px 10px;border:1px solid var(--border);background:var(--canvas);color:#cdd9d2;font:400 9.5px/1.5 "JetBrains Mono",monospace;overflow:auto;max-height:110px}
+.flow-jump-btn{height:24px;padding:0 8px;border:1px solid var(--primary);background:rgba(56,232,255,.08);color:var(--primary);font:500 8.5px "JetBrains Mono",monospace;cursor:pointer}
+.flow-modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px}
+.flow-modal-backdrop{position:absolute;inset:0;background:rgba(4,6,9,.82);backdrop-filter:blur(4px)}
+.flow-modal-card{position:relative;z-index:1;width:min(1260px,96vw);max-height:92vh;display:flex;flex-direction:column;border:1px solid var(--structural);background:var(--surface);box-shadow:0 24px 64px rgba(0,0,0,.65);overflow:hidden}
+.flow-modal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);background:rgba(13,17,23,.98)}
+.flow-modal-head h2{margin:2px 0 0;font-size:17px}
+.flow-close-btn{width:28px;height:28px;padding:0!important;font-size:13px!important}
+.flow-legend-bar{display:flex;flex-wrap:wrap;gap:12px;padding:7px 20px;border-bottom:1px solid var(--border);background:var(--recessed);font:500 9px "JetBrains Mono",monospace;color:var(--muted)}
+.flow-legend-bar span{display:inline-flex;align-items:center;gap:5px}
+.flow-legend-bar i{display:inline-block;width:9px;height:9px;border:1px solid transparent}
+.fl-trigger{background:#0a171c;border-color:#38e8ff;border-radius:99px}.fl-job{background:#0d141c;border-color:#38e8ff}.fl-step{background:#0d1117;border-color:#526071}.fl-artifact{background:#0a1816;border-color:#38c6a8}.fl-registry{background:#111524;border-color:#7e95ff}.fl-gate{background:#191308;border-color:#ffb020}.fl-warn{background:#191308;border-color:#ffb020;border-style:dashed}.fl-rollback{background:#1c1010;border-color:#ff5449;border-style:dashed}
+.modal-canvas{flex:1 1 auto;min-height:360px;max-height:60vh;padding:12px}
+
 /* Info / Architecture blueprint page */
 .info-container{max-width:1280px;margin:0 auto;padding:28px 32px 48px;display:grid;gap:20px}
 .info-hero{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;padding:26px}

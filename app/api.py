@@ -18,6 +18,7 @@ from app.fetcher import (
 )
 from app.llm import load_local_env
 from app.models import RunRequest, RunResponse, ValidateRequest, ValidateResponse
+from app.pipeline_graph import parse_pipeline_graph
 
 load_local_env()
 from app.security import (
@@ -54,7 +55,11 @@ if ui_dir.is_dir():
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
-    max_bytes = MAX_VALIDATE_BODY_BYTES if request.url.path == "/validate" else MAX_REQUEST_BODY_BYTES
+    max_bytes = (
+        MAX_VALIDATE_BODY_BYTES
+        if request.url.path in ("/validate", "/parse-flow")
+        else MAX_REQUEST_BODY_BYTES
+    )
     content_length = request.headers.get("content-length")
     if content_length:
         try:
@@ -92,7 +97,7 @@ async def security_middleware(request: Request, call_next):
             "form-action 'self'"
         ),
     )
-    if request.url.path in ("/run", "/validate"):
+    if request.url.path in ("/run", "/validate", "/parse-flow"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -152,6 +157,26 @@ def validate(request: ValidateRequest, http_request: Request) -> ValidateRespons
         secret_findings=result.secret_findings,
         used_actionlint=result.used_actionlint,
     )
+
+
+@app.post("/parse-flow")
+def parse_flow(request: ValidateRequest, http_request: Request) -> dict:
+    api_key = http_request.headers.get("X-API-Key")
+    if not verify_api_key(api_key):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+    client_ip = _get_client_ip(http_request)
+    limit = env_int("PIPELINEFORGE_VALIDATE_RATE_LIMIT_PER_MIN", 60, minimum=1, maximum=600)
+    validate_rate_limiter.max_requests = limit
+    allowed, _remaining, retry_after = validate_rate_limiter.allow(client_ip)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Flow parse rate limit exceeded. Please slow down.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    return parse_pipeline_graph(request.pipeline_yaml, request.target)
 
 
 @app.post("/run", response_model=RunResponse)

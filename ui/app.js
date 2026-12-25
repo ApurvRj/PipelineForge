@@ -27,6 +27,22 @@ const yamlEditor = document.querySelector("#yaml-editor");
 const yamlOriginalView = document.querySelector("#yaml-original-view");
 const yamlOriginalCode = document.querySelector("#yaml-original-code");
 const yamlDiffView = document.querySelector("#yaml-diff-view");
+const yamlDesignView = document.querySelector("#yaml-design-view");
+const inlineFlowCanvas = document.querySelector("#inline-flow-canvas");
+const inlineFlowInspector = document.querySelector("#inline-flow-inspector");
+const inlineHideArtifacts = document.querySelector("#inline-hide-artifacts");
+const inlineExportSvg = document.querySelector("#inline-export-svg");
+const inlineExportPng = document.querySelector("#inline-export-png");
+
+const viewFlowButton = document.querySelector("#view-flow-button");
+const flowModal = document.querySelector("#flow-modal");
+const flowModalBackdrop = document.querySelector("#flow-modal-backdrop");
+const flowModalClose = document.querySelector("#flow-modal-close");
+const modalFlowCanvas = document.querySelector("#modal-flow-canvas");
+const modalFlowInspector = document.querySelector("#modal-flow-inspector");
+const modalHideArtifacts = document.querySelector("#modal-hide-artifacts");
+const modalExportSvg = document.querySelector("#modal-export-svg");
+const modalExportPng = document.querySelector("#modal-export-png");
 const branchBadge = document.querySelector("#branch-badge");
 const branchDot = document.querySelector("#branch-dot");
 const validationBar = document.querySelector("#validation-bar");
@@ -42,8 +58,13 @@ const state = {
   target: "github_actions",
   activeView: "edit",
   hasResult: false,
+  detected: null,
+  flowGraph: null,
+  selectedNodeId: null,
+  hideArtifacts: false,
   validateTimer: null,
   validateRequestId: 0,
+  flowRequestId: 0,
   progressTimer: null,
 };
 
@@ -250,6 +271,9 @@ function renderResult(body, target) {
   state.originalYaml = yamlText;
   state.draftYaml = yamlText;
   state.target = target;
+  state.detected = detected;
+  state.flowGraph = null;
+  state.selectedNodeId = null;
   state.hasResult = true;
 
   yamlEditor.value = state.draftYaml;
@@ -360,9 +384,12 @@ function setActiveView(view) {
   yamlEditor.hidden = view !== "edit";
   yamlOriginalView.hidden = view !== "original";
   yamlDiffView.hidden = view !== "diff";
+  yamlDesignView.hidden = view !== "design";
 
   if (view === "diff") {
     renderDiff(state.originalYaml, state.draftYaml);
+  } else if (view === "design") {
+    refreshFlowGraph();
   }
 }
 
@@ -394,7 +421,14 @@ revertButton.addEventListener("click", () => {
 function scheduleValidation() {
   window.clearTimeout(state.validateTimer);
   setValidationBar("pending", "Validating...", "Checking syntax, semantic rules, and secrets");
-  state.validateTimer = window.setTimeout(validateDraftNow, 350);
+  state.validateTimer = window.setTimeout(() => {
+    validateDraftNow();
+    if (state.activeView === "design" || !flowModal.hidden) {
+      refreshFlowGraph();
+    } else {
+      state.flowGraph = null;
+    }
+  }, 350);
 }
 
 async function validateDraftNow() {
@@ -548,3 +582,243 @@ function showToast(message) {
   window.clearTimeout(showToast.timer);
   showToast.timer = window.setTimeout(() => toast.classList.remove("show"), 2600);
 }
+
+// =========================================================================
+// Pipeline Flow visualization (Design tab + Popup Modal + YAML sync)
+// =========================================================================
+
+function getDetectedFact(node) {
+  const d = state.detected;
+  if (!d || !node.fact_key) return null;
+  const ev = d.evidence || {};
+  const ver = d.versions || {};
+  switch (node.fact_key) {
+    case "language":
+      return d.language ? `Language: ${d.language}${ev.language ? ` (from ${ev.language})` : ""}` : null;
+    case "version": {
+      const vStr = ver.python ? `Python ${ver.python}` : ver.node ? `Node ${ver.node}` : ver.java ? `Java ${ver.java}` : ver.go ? `Go ${ver.go}` : d.language;
+      return vStr ? `${vStr}${ev.version ? `, from ${ev.version}` : ""}` : null;
+    }
+    case "build_tool":
+      return d.build_tool ? `Build tool: ${d.build_tool}${ev.build_tool ? ` (from ${ev.build_tool})` : ""}` : null;
+    case "lockfile":
+      return d.lockfile ? `Lockfile: ${d.lockfile}` : "No lockfile detected";
+    case "test_framework":
+      return d.test_framework ? `Tests: ${d.test_framework}${ev.test_framework ? ` (from ${ev.test_framework})` : ""}` : null;
+    case "linter":
+      return d.linter ? `Linter: ${d.linter}${ev.linter ? ` (from ${ev.linter})` : ""}` : null;
+    case "dockerfile":
+      return d.dockerfile ? `Container: Dockerfile detected` : null;
+    default:
+      return null;
+  }
+}
+
+function getCursorLine() {
+  const pos = yamlEditor.selectionStart || 0;
+  return yamlEditor.value.slice(0, pos).split("\n").length;
+}
+
+function jumpToYamlLines(startLine, endLine) {
+  if (!flowModal.hidden) closeFlowModal();
+  setActiveView("edit");
+  const lines = yamlEditor.value.split("\n");
+  const s = Math.max(1, Math.min(startLine || 1, lines.length));
+  const e = Math.max(s, Math.min(endLine || s, lines.length));
+  let startOffset = 0;
+  for (let i = 0; i < s - 1; i += 1) startOffset += lines[i].length + 1;
+  let endOffset = startOffset;
+  for (let i = s - 1; i < e; i += 1) endOffset += lines[i].length + (i < e - 1 ? 1 : 0);
+  yamlEditor.focus();
+  yamlEditor.setSelectionRange(startOffset, endOffset);
+  yamlEditor.scrollTop = Math.max(0, (s - 3) * 17);
+}
+
+function renderInspector(container, node) {
+  container.replaceChildren();
+  if (!node) {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+
+  const head = document.createElement("div");
+  head.className = "flow-inspector-head";
+  const left = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = `${node.label} `;
+  const spanInfo = document.createElement("small");
+  spanInfo.textContent = `[${node.kind} · lines ${node.start_line}–${node.end_line}]`;
+  left.append(title, spanInfo);
+
+  const jumpBtn = document.createElement("button");
+  jumpBtn.type = "button";
+  jumpBtn.className = "flow-jump-btn";
+  jumpBtn.textContent = "Highlight in YAML →";
+  jumpBtn.addEventListener("click", () => jumpToYamlLines(node.start_line, node.end_line));
+  head.append(left, jumpBtn);
+  container.appendChild(head);
+
+  const fact = getDetectedFact(node);
+  if (fact) {
+    const factEl = document.createElement("div");
+    factEl.className = "flow-inspector-fact";
+    factEl.textContent = `Detected fact: ${fact}`;
+    container.appendChild(factEl);
+  }
+  if (node.needs_input) {
+    const warnEl = document.createElement("div");
+    warnEl.className = "flow-inspector-warn";
+    warnEl.textContent = "⚠ Needs your input: contains placeholder deployment config or secret reference.";
+    container.appendChild(warnEl);
+  } else if (node.kind === "unmapped") {
+    const warnEl = document.createElement("div");
+    warnEl.className = "flow-inspector-warn";
+    warnEl.textContent = `⚠ Unmapped step: ${node.meta && node.meta.reason ? node.meta.reason : "Parser skipped this construct."}`;
+    container.appendChild(warnEl);
+  }
+
+  const lines = state.draftYaml.split("\n");
+  const snippet = lines.slice(Math.max(0, node.start_line - 1), node.end_line).join("\n");
+  if (snippet) {
+    const pre = document.createElement("pre");
+    pre.textContent = snippet;
+    container.appendChild(pre);
+  }
+}
+
+function drawFlowInto(canvasEl, inspectorEl) {
+  canvasEl.replaceChildren();
+  const graph = state.flowGraph;
+  if (!graph) {
+    const msg = document.createElement("div");
+    msg.className = "flow-error";
+    msg.textContent = "Generate a pipeline first to view its flow diagram.";
+    canvasEl.appendChild(msg);
+    inspectorEl.hidden = true;
+    return;
+  }
+  if (!graph.ok) {
+    const err = document.createElement("div");
+    err.className = "flow-error";
+    err.textContent = `Cannot render flow diagram: ${graph.error || "Invalid YAML"}`;
+    canvasEl.appendChild(err);
+    inspectorEl.hidden = true;
+    return;
+  }
+
+  const svg = window.PipelineFlow.renderFlowSvg(graph, {
+    hideArtifacts: state.hideArtifacts,
+    selectedNodeId: state.selectedNodeId,
+    onSelectNode: (node) => {
+      state.selectedNodeId = node.id;
+      drawAllVisibleFlows();
+    },
+  });
+  canvasEl.appendChild(svg);
+
+  const selected = (graph.nodes || []).find((n) => n.id === state.selectedNodeId) || null;
+  renderInspector(inspectorEl, selected);
+}
+
+function drawAllVisibleFlows() {
+  if (!yamlDesignView.hidden) {
+    drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
+  }
+  if (!flowModal.hidden) {
+    drawFlowInto(modalFlowCanvas, modalFlowInspector);
+  }
+}
+
+async function refreshFlowGraph() {
+  if (!state.hasResult) return;
+  const reqId = ++state.flowRequestId;
+  try {
+    const resp = await fetch("/parse-flow", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        target: state.target,
+        pipeline_yaml: state.draftYaml,
+      }),
+    });
+    if (reqId !== state.flowRequestId) return;
+    const data = await resp.json();
+    if (!resp.ok) {
+      state.flowGraph = { ok: false, error: data.detail || "Unable to parse YAML." };
+    } else {
+      state.flowGraph = data;
+      // Sync selected node from editor cursor if none selected yet.
+      if (!state.selectedNodeId) {
+        const hit = window.PipelineFlow.findNodeAtLine(data, getCursorLine());
+        if (hit) state.selectedNodeId = hit.id;
+      }
+    }
+    drawAllVisibleFlows();
+  } catch {
+    if (reqId !== state.flowRequestId) return;
+    state.flowGraph = { ok: false, error: "Could not reach /parse-flow endpoint." };
+    drawAllVisibleFlows();
+  }
+}
+
+function openFlowModal() {
+  if (!state.hasResult) {
+    showToast("Generate a pipeline first");
+    return;
+  }
+  flowModal.hidden = false;
+  modalHideArtifacts.checked = state.hideArtifacts;
+  if (state.flowGraph) {
+    const hit = window.PipelineFlow.findNodeAtLine(state.flowGraph, getCursorLine());
+    if (hit) state.selectedNodeId = hit.id;
+    drawFlowInto(modalFlowCanvas, modalFlowInspector);
+  } else {
+    refreshFlowGraph();
+  }
+}
+
+function closeFlowModal() {
+  flowModal.hidden = true;
+}
+
+viewFlowButton.addEventListener("click", openFlowModal);
+flowModalClose.addEventListener("click", closeFlowModal);
+flowModalBackdrop.addEventListener("click", closeFlowModal);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !flowModal.hidden) closeFlowModal();
+});
+
+[inlineHideArtifacts, modalHideArtifacts].forEach((checkbox) => {
+  checkbox.addEventListener("change", () => {
+    state.hideArtifacts = checkbox.checked;
+    inlineHideArtifacts.checked = state.hideArtifacts;
+    modalHideArtifacts.checked = state.hideArtifacts;
+    drawAllVisibleFlows();
+  });
+});
+
+inlineExportSvg.addEventListener("click", () => {
+  window.PipelineFlow.exportSvg(inlineFlowCanvas.querySelector("svg"), "pipeline-flow.svg");
+});
+modalExportSvg.addEventListener("click", () => {
+  window.PipelineFlow.exportSvg(modalFlowCanvas.querySelector("svg"), "pipeline-flow.svg");
+});
+inlineExportPng.addEventListener("click", () => {
+  window.PipelineFlow.exportPng(inlineFlowCanvas.querySelector("svg"), "pipeline-flow.png");
+});
+modalExportPng.addEventListener("click", () => {
+  window.PipelineFlow.exportPng(modalFlowCanvas.querySelector("svg"), "pipeline-flow.png");
+});
+
+// Cursor movement in YAML editor highlights the corresponding node in the diagram.
+["click", "keyup"].forEach((evt) => {
+  yamlEditor.addEventListener(evt, () => {
+    if (!state.flowGraph || !state.flowGraph.ok) return;
+    const hit = window.PipelineFlow.findNodeAtLine(state.flowGraph, getCursorLine());
+    if (hit && hit.id !== state.selectedNodeId) {
+      state.selectedNodeId = hit.id;
+      drawAllVisibleFlows();
+    }
+  });
+});

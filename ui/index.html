@@ -177,7 +177,9 @@
                       <button type="button" class="view-tab active" data-view="edit" role="tab">Edit</button>
                       <button type="button" class="view-tab" data-view="original" role="tab">Original</button>
                       <button type="button" class="view-tab" data-view="diff" role="tab">Diff</button>
+                      <button type="button" class="view-tab" data-view="design" role="tab">Design</button>
                     </div>
+                    <button id="view-flow-button" class="flow-open-button" type="button" title="Open interactive pipeline flow diagram popup">View flow</button>
                     <button id="revert-button" type="button" disabled title="Restore the untouched generated pipeline">Reset to generated</button>
                     <button id="download-button" type="button" title="Download pipeline.yaml">Save</button>
                     <button id="copy-button" type="button">Copy</button>
@@ -190,6 +192,17 @@
                 <textarea id="yaml-editor" class="yaml-editor" spellcheck="false" aria-label="Editable pipeline YAML"></textarea>
                 <pre id="yaml-original-view" class="yaml-readonly" hidden><code id="yaml-original-code"></code></pre>
                 <div id="yaml-diff-view" class="yaml-diff" hidden></div>
+                <div id="yaml-design-view" class="yaml-design" hidden>
+                  <div class="flow-toolbar">
+                    <label class="flow-toggle"><input id="inline-hide-artifacts" type="checkbox" /> Hide artifacts</label>
+                    <div class="flow-toolbar-actions">
+                      <button id="inline-export-svg" type="button">Export SVG</button>
+                      <button id="inline-export-png" type="button">Export PNG</button>
+                    </div>
+                  </div>
+                  <div id="inline-flow-canvas" class="flow-canvas"></div>
+                  <div id="inline-flow-inspector" class="flow-inspector" hidden></div>
+                </div>
               </div>
 
               <div id="explanations-panel" class="explanations-panel" hidden>
@@ -204,7 +217,38 @@
         </div>
       </main>
     </div>
+    <div id="flow-modal" class="flow-modal" hidden role="dialog" aria-modal="true" aria-labelledby="flow-modal-title">
+      <div class="flow-modal-backdrop" id="flow-modal-backdrop"></div>
+      <div class="flow-modal-card">
+        <div class="flow-modal-head">
+          <div>
+            <span class="kicker">PARSED DIRECTLY FROM YAML</span>
+            <h2 id="flow-modal-title">Pipeline flow diagram</h2>
+          </div>
+          <div class="flow-toolbar-actions">
+            <label class="flow-toggle"><input id="modal-hide-artifacts" type="checkbox" /> Hide artifacts</label>
+            <button id="modal-export-svg" type="button">Export SVG</button>
+            <button id="modal-export-png" type="button">Export PNG</button>
+            <button id="flow-modal-close" class="flow-close-btn" type="button" aria-label="Close flow diagram">✕</button>
+          </div>
+        </div>
+        <div class="flow-legend-bar">
+          <span><i class="fl-trigger"></i>Trigger</span>
+          <span><i class="fl-job"></i>Job / Stage</span>
+          <span><i class="fl-step"></i>Step</span>
+          <span><i class="fl-artifact"></i>Artifact / Cache / Image</span>
+          <span><i class="fl-registry"></i>Registry</span>
+          <span><i class="fl-gate"></i>Gate / Approval</span>
+          <span><i class="fl-warn"></i>Needs input / Unmapped</span>
+          <span><i class="fl-rollback"></i>Rollback</span>
+        </div>
+        <div id="modal-flow-canvas" class="flow-canvas modal-canvas"></div>
+        <div id="modal-flow-inspector" class="flow-inspector" hidden></div>
+      </div>
+    </div>
+
     <div id="toast" class="toast" role="status"></div>
+    <script src="/static/flow.js"></script>
     <script src="/static/app.js"></script>
   </body>
 </html>
