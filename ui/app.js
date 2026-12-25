@@ -35,9 +35,13 @@ const inlineExportSvg = document.querySelector("#inline-export-svg");
 const inlineExportPng = document.querySelector("#inline-export-png");
 
 const viewFlowButton = document.querySelector("#view-flow-button");
+const formViewFlowButton = document.querySelector("#form-view-flow-button");
 const flowModal = document.querySelector("#flow-modal");
 const flowModalBackdrop = document.querySelector("#flow-modal-backdrop");
 const flowModalClose = document.querySelector("#flow-modal-close");
+const flowModalKicker = document.querySelector("#flow-modal-kicker");
+const flowModalTitle = document.querySelector("#flow-modal-title");
+const flowModalSummary = document.querySelector("#flow-modal-summary");
 const modalFlowCanvas = document.querySelector("#modal-flow-canvas");
 const modalFlowInspector = document.querySelector("#modal-flow-inspector");
 const modalHideArtifacts = document.querySelector("#modal-hide-artifacts");
@@ -60,11 +64,16 @@ const state = {
   hasResult: false,
   detected: null,
   flowGraph: null,
+  repoFlowGraph: null,
+  repoFlowKey: "",
   selectedNodeId: null,
+  selectedRepoNodeId: null,
   hideArtifacts: false,
+  hideRepoNoise: false,
   validateTimer: null,
   validateRequestId: 0,
   flowRequestId: 0,
+  repoFlowRequestId: 0,
   progressTimer: null,
 };
 
@@ -726,8 +735,99 @@ function drawAllVisibleFlows() {
     drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
   }
   if (!flowModal.hidden) {
-    drawFlowInto(modalFlowCanvas, modalFlowInspector);
+    drawRepoFlowModal();
   }
+}
+
+function renderRepoInspector(container, node) {
+  container.replaceChildren();
+  if (!node) {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+
+  const head = document.createElement("div");
+  head.className = "flow-inspector-head";
+  const left = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = `${node.label} `;
+  const metaSpan = document.createElement("small");
+  metaSpan.textContent = `[${node.tech || node.kind} · ${node.file_count || 0} files]`;
+  left.append(title, metaSpan);
+  head.appendChild(left);
+
+  if (node.github_url && /^https:\/\/github\.com\//.test(node.github_url)) {
+    const link = document.createElement("a");
+    link.href = node.github_url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.className = "flow-jump-btn";
+    link.textContent = "Open on GitHub ↗";
+    head.appendChild(link);
+  }
+  container.appendChild(head);
+
+  if (node.description) {
+    const desc = document.createElement("div");
+    desc.className = "flow-inspector-fact";
+    desc.textContent = node.description;
+    container.appendChild(desc);
+  }
+  if (node.path) {
+    const pathEl = document.createElement("div");
+    pathEl.className = "flow-inspector-meta";
+    pathEl.textContent = `Path: ${node.path}/`;
+    container.appendChild(pathEl);
+  }
+  if (Array.isArray(node.sample_files) && node.sample_files.length) {
+    const filesEl = document.createElement("p");
+    filesEl.className = "flow-inspector-files";
+    filesEl.textContent = `Files: ${node.sample_files.join(", ")}`;
+    container.appendChild(filesEl);
+  }
+}
+
+function drawRepoFlowModal() {
+  modalFlowCanvas.replaceChildren();
+  const graph = state.repoFlowGraph;
+  if (!graph) {
+    const msg = document.createElement("div");
+    msg.className = "flow-error";
+    msg.style.color = "var(--primary)";
+    msg.textContent = "Analyzing repository structure via GitHub Tree API…";
+    modalFlowCanvas.appendChild(msg);
+    modalFlowInspector.hidden = true;
+    return;
+  }
+  if (!graph.ok) {
+    const err = document.createElement("div");
+    err.className = "flow-error";
+    err.textContent = `Could not generate repo flow: ${graph.error || "Unknown error"}`;
+    modalFlowCanvas.appendChild(err);
+    modalFlowInspector.hidden = true;
+    return;
+  }
+
+  const modeLabel = graph.mode === "groq" ? `GROQ ARCHITECTURE · ${graph.llm_model || ""}` : "GITDIAGRAM // TREE ANALYSIS";
+  const shaPart = graph.commit_sha ? ` · ${graph.commit_sha.slice(0, 7)}` : "";
+  const cachePart = graph.cached ? " · cached" : "";
+  flowModalKicker.textContent = `${modeLabel}${shaPart}${cachePart}`;
+  flowModalTitle.textContent = `${graph.repo} (${graph.branch})`;
+  flowModalSummary.textContent = `${graph.summary} (${graph.total_files || 0} files indexed${graph.truncated ? ", truncated" : ""})`;
+  flowModalSummary.hidden = false;
+
+  const svg = window.PipelineFlow.renderFlowSvg(graph, {
+    hideArtifacts: state.hideRepoNoise,
+    selectedNodeId: state.selectedRepoNodeId,
+    onSelectNode: (node) => {
+      state.selectedRepoNodeId = node.id;
+      drawRepoFlowModal();
+    },
+  });
+  modalFlowCanvas.appendChild(svg);
+  const selected = (graph.nodes || []).find((n) => n.id === state.selectedRepoNodeId) || graph.nodes[0] || null;
+  renderRepoInspector(modalFlowInspector, selected);
 }
 
 async function refreshFlowGraph() {
@@ -748,33 +848,70 @@ async function refreshFlowGraph() {
       state.flowGraph = { ok: false, error: data.detail || "Unable to parse YAML." };
     } else {
       state.flowGraph = data;
-      // Sync selected node from editor cursor if none selected yet.
       if (!state.selectedNodeId) {
         const hit = window.PipelineFlow.findNodeAtLine(data, getCursorLine());
         if (hit) state.selectedNodeId = hit.id;
       }
     }
-    drawAllVisibleFlows();
+    if (!yamlDesignView.hidden) {
+      drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
+    }
   } catch {
     if (reqId !== state.flowRequestId) return;
     state.flowGraph = { ok: false, error: "Could not reach /parse-flow endpoint." };
-    drawAllVisibleFlows();
+    if (!yamlDesignView.hidden) {
+      drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
+    }
   }
 }
 
-function openFlowModal() {
-  if (!state.hasResult) {
-    showToast("Generate a pipeline first");
+async function openRepoFlowModal() {
+  const repoUrl = repoUrlInput.value.trim();
+  if (!repoUrl) {
+    showToast("Enter a GitHub repository URL first");
+    repoUrlInput.focus();
     return;
   }
+  const branch = branchInput.value.trim() || null;
+  const useLlm = useLlmInput ? useLlmInput.checked : true;
+  const key = `${repoUrl}|${branch || ""}|${useLlm}`;
+
   flowModal.hidden = false;
-  modalHideArtifacts.checked = state.hideArtifacts;
-  if (state.flowGraph) {
-    const hit = window.PipelineFlow.findNodeAtLine(state.flowGraph, getCursorLine());
-    if (hit) state.selectedNodeId = hit.id;
-    drawFlowInto(modalFlowCanvas, modalFlowInspector);
-  } else {
-    refreshFlowGraph();
+  modalHideArtifacts.checked = state.hideRepoNoise;
+  flowModalKicker.textContent = "GITDIAGRAM // REPOSITORY ARCHITECTURE";
+  flowModalTitle.textContent = "Loading repository flow…";
+  flowModalSummary.hidden = true;
+
+  if (state.repoFlowGraph && state.repoFlowGraph.ok && state.repoFlowKey === key) {
+    drawRepoFlowModal();
+    return;
+  }
+
+  state.repoFlowGraph = null;
+  state.selectedRepoNodeId = null;
+  drawRepoFlowModal();
+
+  const reqId = ++state.repoFlowRequestId;
+  try {
+    const resp = await fetch("/repo-flow", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repo_url: repoUrl, branch, use_llm: useLlm }),
+    });
+    if (reqId !== state.repoFlowRequestId) return;
+    const data = await resp.json();
+    if (!resp.ok) {
+      state.repoFlowGraph = { ok: false, error: data.detail || "Unable to analyze repository." };
+    } else {
+      state.repoFlowGraph = data;
+      state.repoFlowKey = key;
+      state.selectedRepoNodeId = data.nodes && data.nodes[0] ? data.nodes[0].id : null;
+    }
+    drawRepoFlowModal();
+  } catch {
+    if (reqId !== state.repoFlowRequestId) return;
+    state.repoFlowGraph = { ok: false, error: "Could not reach /repo-flow endpoint." };
+    drawRepoFlowModal();
   }
 }
 
@@ -782,20 +919,21 @@ function closeFlowModal() {
   flowModal.hidden = true;
 }
 
-viewFlowButton.addEventListener("click", openFlowModal);
+viewFlowButton.addEventListener("click", openRepoFlowModal);
+if (formViewFlowButton) formViewFlowButton.addEventListener("click", openRepoFlowModal);
 flowModalClose.addEventListener("click", closeFlowModal);
 flowModalBackdrop.addEventListener("click", closeFlowModal);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !flowModal.hidden) closeFlowModal();
 });
 
-[inlineHideArtifacts, modalHideArtifacts].forEach((checkbox) => {
-  checkbox.addEventListener("change", () => {
-    state.hideArtifacts = checkbox.checked;
-    inlineHideArtifacts.checked = state.hideArtifacts;
-    modalHideArtifacts.checked = state.hideArtifacts;
-    drawAllVisibleFlows();
-  });
+inlineHideArtifacts.addEventListener("change", () => {
+  state.hideArtifacts = inlineHideArtifacts.checked;
+  if (!yamlDesignView.hidden) drawFlowInto(inlineFlowCanvas, inlineFlowInspector);
+});
+modalHideArtifacts.addEventListener("change", () => {
+  state.hideRepoNoise = modalHideArtifacts.checked;
+  if (!flowModal.hidden) drawRepoFlowModal();
 });
 
 inlineExportSvg.addEventListener("click", () => {

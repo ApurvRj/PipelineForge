@@ -17,8 +17,9 @@ from app.fetcher import (
     resolve_commit_sha,
 )
 from app.llm import load_local_env
-from app.models import RunRequest, RunResponse, ValidateRequest, ValidateResponse
+from app.models import RepoFlowRequest, RunRequest, RunResponse, ValidateRequest, ValidateResponse
 from app.pipeline_graph import parse_pipeline_graph
+from app.repo_diagram import generate_repo_flow
 
 load_local_env()
 from app.security import (
@@ -97,7 +98,7 @@ async def security_middleware(request: Request, call_next):
             "form-action 'self'"
         ),
     )
-    if request.url.path in ("/run", "/validate", "/parse-flow"):
+    if request.url.path in ("/run", "/validate", "/parse-flow", "/repo-flow"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -177,6 +178,54 @@ def parse_flow(request: ValidateRequest, http_request: Request) -> dict:
         )
 
     return parse_pipeline_graph(request.pipeline_yaml, request.target)
+
+
+@app.post("/repo-flow")
+def repo_flow(request: RepoFlowRequest, http_request: Request) -> dict:
+    api_key = http_request.headers.get("X-API-Key")
+    if not verify_api_key(api_key):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+    client_ip = _get_client_ip(http_request)
+    limit = env_int("PIPELINEFORGE_RATE_LIMIT_PER_MIN", 10, minimum=1, maximum=600)
+    rate_limiter.max_requests = limit
+    allowed, _remaining, retry_after = rate_limiter.allow(client_ip)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Please wait before requesting another repo diagram.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    try:
+        owner, repo, url_branch = parse_github_url(request.repo_url)
+        resolved_branch = request.branch or url_branch
+        cache_key = ResultCache.build_key(
+            f"repo-flow:https://github.com/{owner}/{repo}",
+            resolved_branch,
+            "",
+            "repo_flow",
+            {"use_llm": request.use_llm},
+        )
+        cached = result_cache.get(cache_key)
+        if cached is not None:
+            return {**cached, "cached": True}
+
+        diagram = generate_repo_flow(
+            request.repo_url,
+            branch=resolved_branch,
+            use_llm=request.use_llm,
+            client_ip=client_ip,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RepositoryNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RepositoryFetchError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    result_cache.set(cache_key, diagram)
+    return {**diagram, "cached": False}
 
 
 @app.post("/run", response_model=RunResponse)

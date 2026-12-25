@@ -114,7 +114,9 @@ button,input,textarea{font:inherit}
 .flow-legend-bar{display:flex;flex-wrap:wrap;gap:12px;padding:7px 20px;border-bottom:1px solid var(--border);background:var(--recessed);font:500 9px "JetBrains Mono",monospace;color:var(--muted)}
 .flow-legend-bar span{display:inline-flex;align-items:center;gap:5px}
 .flow-legend-bar i{display:inline-block;width:9px;height:9px;border:1px solid transparent}
-.fl-trigger{background:#0a171c;border-color:#38e8ff;border-radius:99px}.fl-job{background:#0d141c;border-color:#38e8ff}.fl-step{background:#0d1117;border-color:#526071}.fl-artifact{background:#0a1816;border-color:#38c6a8}.fl-registry{background:#111524;border-color:#7e95ff}.fl-gate{background:#191308;border-color:#ffb020}.fl-warn{background:#191308;border-color:#ffb020;border-style:dashed}.fl-rollback{background:#1c1010;border-color:#ff5449;border-style:dashed}
+.fl-trigger{background:#0a171c;border-color:#38e8ff;border-radius:99px}.fl-job{background:#0d141c;border-color:#38e8ff}.fl-step{background:#0d1117;border-color:#526071}.fl-artifact{background:#0a1816;border-color:#38c6a8}.fl-registry{background:#111524;border-color:#7e95ff}.fl-gate{background:#191308;border-color:#ffb020}.fl-env{background:#10190c;border-color:#a3ff4d}.fl-warn{background:#191308;border-color:#ffb020;border-style:dashed}.fl-rollback{background:#1c1010;border-color:#ff5449;border-style:dashed}
+.form-cta-row{display:grid;grid-template-columns:1fr auto;gap:8px}.secondary-flow-button{height:46px;padding:0 14px;border:1px solid #1e4d57;background:rgba(56,232,255,.06);color:var(--primary);cursor:pointer;font:600 11px "JetBrains Mono",monospace;white-space:nowrap;transition:.14s}.secondary-flow-button:hover{border-color:var(--primary);background:rgba(56,232,255,.14)}
+.flow-modal-summary{margin:4px 0 0;color:var(--muted);font-size:11px;max-width:720px;line-height:1.45}.flow-inspector-meta{color:var(--muted);font:400 9.5px "JetBrains Mono",monospace}.flow-inspector-files{color:#cdd9d2;font:400 9px "JetBrains Mono",monospace;margin:0}
 .modal-canvas{flex:1 1 auto;min-height:360px;max-height:60vh;padding:12px}
 
 /* Info / Architecture blueprint page */

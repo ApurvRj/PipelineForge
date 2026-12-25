@@ -124,3 +124,16 @@ class ValidateResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     secret_findings: list[str] = Field(default_factory=list)
     used_actionlint: bool = False
+
+
+class RepoFlowRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    repo_url: str = Field(min_length=1, max_length=300)
+    branch: str | None = Field(default=None, max_length=128)
+    use_llm: bool = True
+
+    @field_validator("branch")
+    @classmethod
+    def _validate_branch(cls, value: str | None) -> str | None:
+        return sanitize_git_ref(value)

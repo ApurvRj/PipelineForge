@@ -115,9 +115,14 @@
                 </div>
               </div>
 
-              <button class="generate-button" id="generate-button" type="submit">
-                <span>Generate pipeline</span><b>→</b>
-              </button>
+              <div class="form-cta-row">
+                <button class="generate-button" id="generate-button" type="submit">
+                  <span>Generate pipeline</span><b>→</b>
+                </button>
+                <button class="secondary-flow-button" id="form-view-flow-button" type="button" title="Generate GitDiagram-style repository architecture flow">
+                  <span>View flow</span>
+                </button>
+              </div>
             </form>
           </section>
 
@@ -222,25 +227,25 @@
       <div class="flow-modal-card">
         <div class="flow-modal-head">
           <div>
-            <span class="kicker">PARSED DIRECTLY FROM YAML</span>
-            <h2 id="flow-modal-title">Pipeline flow diagram</h2>
+            <span class="kicker" id="flow-modal-kicker">GITDIAGRAM // REPOSITORY ARCHITECTURE</span>
+            <h2 id="flow-modal-title">Repository flow diagram</h2>
+            <p id="flow-modal-summary" class="flow-modal-summary" hidden></p>
           </div>
           <div class="flow-toolbar-actions">
-            <label class="flow-toggle"><input id="modal-hide-artifacts" type="checkbox" /> Hide artifacts</label>
+            <label class="flow-toggle"><input id="modal-hide-artifacts" type="checkbox" /> Hide docs/infra</label>
             <button id="modal-export-svg" type="button">Export SVG</button>
             <button id="modal-export-png" type="button">Export PNG</button>
             <button id="flow-modal-close" class="flow-close-btn" type="button" aria-label="Close flow diagram">✕</button>
           </div>
         </div>
         <div class="flow-legend-bar">
-          <span><i class="fl-trigger"></i>Trigger</span>
-          <span><i class="fl-job"></i>Job / Stage</span>
-          <span><i class="fl-step"></i>Step</span>
-          <span><i class="fl-artifact"></i>Artifact / Cache / Image</span>
-          <span><i class="fl-registry"></i>Registry</span>
-          <span><i class="fl-gate"></i>Gate / Approval</span>
-          <span><i class="fl-warn"></i>Needs input / Unmapped</span>
-          <span><i class="fl-rollback"></i>Rollback</span>
+          <span><i class="fl-trigger"></i>App / Client</span>
+          <span><i class="fl-gate"></i>API / Gateway</span>
+          <span><i class="fl-job"></i>Service / Runtime</span>
+          <span><i class="fl-step"></i>SDK / Package</span>
+          <span><i class="fl-registry"></i>Data / Storage</span>
+          <span><i class="fl-artifact"></i>Tooling / Docs</span>
+          <span><i class="fl-env"></i>Infra / CI</span>
         </div>
         <div id="modal-flow-canvas" class="flow-canvas modal-canvas"></div>
         <div id="modal-flow-inspector" class="flow-inspector" hidden></div>
